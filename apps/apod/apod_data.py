@@ -36,7 +36,7 @@ FETCH_EVERY = 3 * 3600          # a new picture once a day (around 05:00 UK time
 RETRY_AFTER = 10 * 60
 KEEP_DAYS = 45
 PICTURE = "w=960&h=960&fit=clip&fm=jpg&q=82"        # fits the screen either way up
-THUMB = "w=120&h=120&fit=crop&fm=jpg&q=70"
+THUMB = "w=442&h=424&fit=crop&fm=jpg&q=72"
 MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july",
                                       "august", "september", "october", "november", "december"], 1)}
 
@@ -103,7 +103,7 @@ def parse_item(item):
         picture = thumb = f"https://img.youtube.com/vi/{yt.group(1)}/hqdefault.jpg"
     explanation = plain(item.findtext(NS + "explanation") or item.findtext("description"))
     explanation = re.sub(r"^Explanation:\s*", "", explanation)
-    explanation = re.split(r"\s*(Tomorrow's picture:|Jump Around the Universe:|Explore Your Universe)",
+    explanation = re.split(r"\s*(Tomorrow['’]s (?:picture|image):|Jump Around the Universe:|Explore Your Universe)",
                            explanation)[0].strip()
     credit = plain(item.findtext(NS + "credit") or item.findtext(NS + "copyright"))
     credit = re.sub(r"\s+([,;)])", r"\1", re.sub(r"\s+", " ", credit)).strip()
@@ -182,7 +182,7 @@ class Store:
         return p if os.path.exists(p) else None
 
     def thumb(self, date):
-        p = self.path(date, "thumb")
+        p = self.path(date, "tile")
         return p if os.path.exists(p) else None
 
     def error(self):
@@ -217,7 +217,7 @@ class Store:
                     del self.archive[d]
                 self.fetched, self.err = now, None
             for d in gone:
-                for kind in ("picture", "thumb"):
+                for kind in ("picture", "tile", "thumb"):     # "thumb": small ones, from before the wall
                     try:
                         os.remove(self.path(d, kind))
                     except OSError:
@@ -230,7 +230,7 @@ class Store:
         """Fetch the newest missing picture, then the newest missing thumbnail."""
         days = self.days()
         todo = [(d, "picture", d["picture"]) for d in days if d["picture"] and not self.picture(d["date"])] + \
-               [(d, "thumb", d["thumb"]) for d in days if d["thumb"] and not self.thumb(d["date"])]
+               [(d, "tile", d["thumb"]) for d in days if d["thumb"] and not self.thumb(d["date"])]
         todo = [t for t in todo if now - self.failed.get(t[2], -RETRY_AFTER) >= RETRY_AFTER]
         if not todo:
             return False

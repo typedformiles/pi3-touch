@@ -4,23 +4,22 @@ NASA's Astronomy Picture of the Day on the HyperPixel (480x800 portrait): a diff
 picture of the universe every day, with an astronomer's explanation, and the weeks before it.
 
 Part of [Pi3 Touch](../../README.md). Install the whole project with `mac/deploy.sh`,
-then pick **Space Picture** from the menu (page 3).
+then pick **Space Picture** from the menu.
 
 ## Screens
 
-Pages run along the bottom. On Picture and About, swipe left for the day before and right
-for the day after.
+It opens on the picture. **Read about it** and **All days** open the other pages, and the arrow
+at the top goes back. On Picture and About, swipe left for the day before and right for the
+day after.
 
 | Page | Shows |
 |---|---|
-| **Picture** | The day's picture as big as fits, over a soft blur of itself so a landscape picture still fills the portrait screen. Tap it to fill the screen instead (cropped); tap again to fit. The title and credit sit at the foot. A video day shows NASA's still from it, marked "Still from a video". If there's no still, a card says to watch it at science.nasa.gov/apod |
-| **About** | Title, full credit, and the explanation, as big as fits. ‹ › change day |
-| **Days** | Every day kept, newest first, with a thumbnail. Tap one to see it; ‹ Newer and Older › page through |
+| **Picture** | The day's picture edge to edge, over a soft blur of itself so a landscape picture still fills the portrait screen, with its title and credit under it. Tap it for the picture alone, filling the screen (cropped); tap again to go back. A video day shows NASA's still from it, marked "Still from a video". If there's no still, a card says to watch it at science.nasa.gov/apod |
+| **About** | Title, full credit, and the explanation, as big as fits, over a blur of the picture |
+| **Days** | Every day kept, newest first, as a wall of pictures, six to a page. Tap one to see it; swipe, or Newer and Older, page through |
 
-Left alone until the screen dims, it goes back to today's picture, fitted. The dot at the
-top right is green when all is well, amber when the last fetch failed (kept pictures still
-show), and red before the first. The Home and moon (sleep) buttons work as they do in the
-other apps.
+Left alone until the screen dims, it goes back to today's picture. Kept pictures still show
+when a fetch fails.
 
 ## Data
 
@@ -31,7 +30,7 @@ other apps.
   explanation, credit, a description and the full-size picture. The app checks it every
   3 hours; a new picture appears around 05:00 UK time.
 - **Pictures:** NASA's image server resizes on request, so the app asks for a 960-pixel
-  copy (about 50 KB as JPEG, while originals run to several MB) and a 120-pixel thumbnail.
+  copy (about 50 KB as JPEG, while originals run to several MB) and a 442×424 tile for the Days page.
   It fetches one at a time, newest first, every few seconds. Pictures that were PNGs stay
   PNG (up to ~1.3 MB).
 - **Kept** in `/var/lib/pi3-touch-apod`: up to 45 days of entries and pictures (about

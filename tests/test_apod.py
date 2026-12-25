@@ -206,6 +206,16 @@ class TestScreens(unittest.TestCase):
         self.app.tap(self.app.buttons["day:2026-10-15"].center)
         self.assertEqual((self.app.page, self.app.current()["date"]), ("Picture", "2026-10-15"))
 
+    def test_buttons_open_pages_and_go_back(self):
+        self.fill_store()
+        for page in ("About", "Days"):
+            self.app.draw(self.now)
+            self.app.tap(self.app.buttons[f"page:{page}"].center)
+            self.assertEqual(self.app.page, page)
+            self.app.draw(self.now)
+            self.app.tap(self.app.buttons["back"].center)
+            self.assertEqual(self.app.page, "Picture")
+
     def test_back_to_today_once_left_alone(self):
         self.fill_store()
         self.app.date, self.app.fill = "2026-10-15", True
