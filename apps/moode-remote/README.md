@@ -12,11 +12,10 @@ through KMS/DRM.
 
 ## How it talks to Moode
 
-The remote uses the **Moode web app's API on `moode.local:5005`** (`moode_api.py`). That
-service runs on the Moode Pi in front of MPD and adds listener profiles, likes, Bliss mixes
-and stations, one-tap quickplay, and a record of who queued each track. Every request
-carries the current listener's profile id, so likes, mixes and station steering belong to
-whoever is picked.
+The remote uses the **Moode web app's API on `moode.lan:5005`** (`moode_api.py`). That
+service runs on the Moode Pi in front of MPD and adds likes, Bliss mixes and stations,
+one-tap quickplay, and a record of what Bliss queued. The web app keeps likes per listener;
+the remote always uses the first one.
 
 The remote checks the player's status once a second. It fetches the queue only when the
 queue changes, and album art only when the song changes. It redraws the screen only when
@@ -42,33 +41,38 @@ HyperPixel. The menu remembers it and starts it automatically on the next boot.
 
 ## Screens
 
-Tabs run along the bottom; swipe sideways to move between them.
+**Now**: the album cover, edge to edge, on a panel coloured from the bottom of the cover.
+Below it are the title, artist, album and year, a thin progress bar, who's next and the
+clock. If there's no "next" to show, it says why: Paused, Shuffle on, or Repeating this song.
 
-**Now**: album art, the title, artist, album and year, a progress bar, and previous, play
-and next buttons. Below them is a row of four buttons:
+Tap to bring up the controls. They go away after 6 seconds, or when you tap the cover:
 
 | Button | Does |
 |---|---|
-| ♥ Like | Adds the song to (or removes it from) the current listener's Likes |
-| ✦ Bliss / Station | Opens a menu: start a station from this song, add 20 similar songs, play a mix now, more albums like this, turn auto-queue on or off, or take over someone else's station. When a station is on, this button is lit and shows whose station it is |
-| ⇄ Shuffle | Turns shuffle on or off |
-| ↻ Repeat | Cycles through repeat all, repeat this song, and off |
+| Moon, house | Sleep, and back to the Pi3 Touch menu |
+| Heart | Adds the song to Likes, or removes it |
+| Previous, play/pause, next | What you'd expect |
+| Speaker | Turns the kitchen speaker on or off (only shown if the web app has one) |
+| Up next, For you | The other two screens |
+| Bliss | Opens a menu: start a station from this song, add 20 similar songs, play a mix now, or more albums like this. A station and a mix replace the queue |
+| Keep going | Adds similar songs when the queue runs low. Lit when it's on |
 
-**Up Next**: the current song, then the queue. Each track shows the photo of whoever
-queued it, or ✦ if Bliss picked it. The arrows page through the queue, and **Clear**
-(tap twice) empties everything after the current song. Tap a track to play it now, play it
-next, like it, queue more like it, or remove it.
+Shuffle and repeat are in the web app. Covers that aren't square sit on a blurred copy of
+themselves, and songs without one get a plain panel.
 
-**4U**: one tap to start something, and the screen switches to Now:
+**Up next**: the current song, then the queue, with ✦ on the ones Bliss picked. The arrows
+page through the queue, and **Clear** (tap twice) empties everything after the current song.
+Tap a track to play it now, play it next, like it, queue more like it, or remove it.
+
+**For you**: one tap to start something, and the screen switches to Now:
 - the moods (Late night, Chill, Energetic)
 - Shuffle my Likes and Mix from my Likes
 - Random album and Random song
 - by decade
 - the six biggest genres
 
-**Header**: the clock, then the current listener's photo (tap it to choose who's
-listening, which the Pi remembers), Home (back to the Pi3 Touch menu), sleep, and a
-connection dot.
+These two have tabs along the bottom, and take their colours from the cover too. You can
+also swipe sideways between the three.
 
 The screen dims after 5 minutes without a touch and wakes again when the track changes.
 The moon button blacks it out until you touch it.
@@ -79,9 +83,9 @@ The moon button blacks it out until you touch it.
 
 | Setting | Default | Where |
 |---|---|---|
-| Moode web app | `http://moode.local:5005` | `MOODE_API` environment variable (`sudo systemctl edit pi3-moode-remote`) |
+| Moode web app | `http://moode.lan:5005` | `MOODE_API` environment variable (`sudo systemctl edit pi3-moode-remote`) |
 | Dimming | 5 min, brightness 120 | `DIM_AFTER`, `DIM_BRIGHTNESS` at the top of `moode_display.py` |
-| Listener | the first profile | chosen on screen and saved in `/var/lib/pi3-touch-moode-remote/profile` |
+| Controls on Now | 6 seconds | `CONTROLS_FOR`, same place |
 
 ---
 
@@ -97,9 +101,9 @@ sudo systemctl restart pi3-moode-remote       # after config changes
 
 ## Troubleshooting
 
-**"Connecting to moode.local:5005…"**
+**"Connecting to moode.lan:5005…"**
 The Moode web app isn't reachable. From the display Pi, run
-`curl -s http://moode.local:5005/api/status`. If `moode.local` doesn't resolve on the
+`curl -s http://moode.lan:5005/api/status`. If `moode.lan` doesn't resolve on the
 network, set `MOODE_API` to the Moode Pi's IP address.
 
 **Wrong DRI device**
@@ -120,6 +124,9 @@ Art comes from the web app's `/api/art`. Look for `[art]` lines in
 
 Installed by `pi/install.sh` from apt (no pip): `python3-pygame`, `python3-pil`, `libgbm1`,
 `libegl1`. The API client uses only the Python standard library.
+
+The text is set in [Figtree](https://github.com/erikdkennedy/figtree), included in `fonts/`
+under the SIL Open Font License (`fonts/OFL.txt`).
 
 ---
 

@@ -1,8 +1,8 @@
-"""Client for the Moode web app's API (moode.local:5005) - standard library only.
+"""Client for the Moode web app's API (moode.lan:5005) - standard library only.
 
 That service sits on the Moode Pi in front of MPD and adds listener profiles, likes,
-Bliss mixes and stations, one-tap quickplay and who-queued-what. Requests carry the
-listener's profile id (X-Profile) so likes, mixes and station steering are theirs.
+Bliss mixes and stations, one-tap quickplay and who-queued-what. Requests carry a
+listener's profile id (X-Profile), which is whose likes and mixes they are.
 
     status()                     now playing + player state, polled once a second
     queue()                      the whole queue, each track with "by" (who added it)
@@ -10,7 +10,8 @@ listener's profile id (X-Profile) so likes, mixes and station steering are their
                                  repeatmode(mode: all|one|off) | playid(id)
     queue_op(op, **kw)           move(id, to) | remove(id) | clearupnext | add(uri, ...)
     bliss(action, **kw)          station | append | playnow | album (optionally file=...)
-    station(on), takeover()      the auto-queue, and steering someone else's
+    station(on)                  the auto-queue: similar songs when the queue runs low
+    kitchen(on)                  the kitchen speaker, playing along or not
     quickplay(type, value)       mood | decade | genre (list) | likes | randomalbum | randomsong
     like(uri, on), likes()       the listener's favourites
     profiles(), moods(), decades(), genres()
@@ -21,7 +22,7 @@ import os
 import urllib.parse
 import urllib.request
 
-BASE = os.environ.get("MOODE_API", "http://moode.local:5005")
+BASE = os.environ.get("MOODE_API", "http://moode.lan:5005")
 USER_AGENT = "pi3-touch-moode-remote/2.0"
 
 
@@ -87,8 +88,8 @@ class Api:
     def station(self, on):
         return self.post("/api/station", {"on": on})
 
-    def takeover(self):
-        return self.post("/api/station/takeover", {})
+    def kitchen(self, on):
+        return self.post("/api/kitchen", {"on": on})
 
     def quickplay(self, kind, value=None):
         return self.post("/api/quickplay", {"type": kind, "value": value})
