@@ -94,10 +94,6 @@ class TestColours(unittest.TestCase):
         mid = sky.sky_colour((sky.SKY[0][0] + sky.SKY[1][0]) / 2)
         self.assertEqual(mid, sky.mix(sky.SKY[0][1], sky.SKY[1][1], 0.5))
 
-    def test_night_is_dark_and_day_is_light(self):
-        self.assertFalse(sky.is_light(sky.sky_colour(-30)))
-        self.assertTrue(sky.is_light(sky.sky_colour(30)))
-
     def test_keyframes_are_in_order(self):
         elevations = [e for e, _ in sky.SKY]
         self.assertEqual(elevations, sorted(elevations))

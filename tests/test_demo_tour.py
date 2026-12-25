@@ -10,6 +10,7 @@ import demo_tour  # noqa: E402
 import launcher  # noqa: E402
 import test_moode  # noqa: E402
 import test_weather  # noqa: E402
+import test_world_clock  # noqa: E402
 
 
 class TestTour(unittest.TestCase):
@@ -39,6 +40,21 @@ class TestTour(unittest.TestCase):
             app.page = "Tides"
             app.draw(screens.now)
             self.assertEqual([self.hit(app, at[k]) for k in ("back", "home")], ["back", "home"])
+
+    @unittest.skipUnless(getattr(test_world_clock, "world_clock", None), "pygame not installed")
+    def test_world_clock(self):
+        screens = test_world_clock.TestScreen()
+        screens.setUp()
+        app, wc, at = screens.app, test_world_clock.world_clock, demo_tour.CLOCK
+        names = [c["name"].lower() for c in test_world_clock.CITIES]
+        with test_weather.mock.patch.object(wc.pgapp, "HOME_REQUEST", os.path.join(ROOT, "request-home")):
+            app.draw(screens.now)
+            for city in ("london", "tokyo", "dubai", "sydney"):
+                self.assertEqual(self.hit(app, at[city]), f"city{names.index(city)}")
+            app.open_city(0)
+            app.draw(screens.now)
+            self.assertEqual([self.hit(app, p) for p in (at["back"], at["home"], *at["tabs"])],
+                             ["back", "home"] + [f"page:{p}" for p in wc.PAGES])
 
     @unittest.skipUnless(getattr(test_moode, "md", None), "pygame not installed")
     def test_moode(self):

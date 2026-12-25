@@ -1,66 +1,60 @@
-"""Weather icons for pygame apps (Weather, World Clock), drawn with shapes - no image files.
+"""Small weather icons for the Weather and World Clock apps, drawn here: no image files.
 
-draw_icon(surface, wmo_code, is_day, cx, cy, size, bg) - bg is the colour behind the icon
-(the night crescent is cut out of a disc with it).
+    small("rain", 38)      a pygame surface for a common/wmo.py icon kind, kept once drawn
 """
+import functools
 import math
 
-import pygame
+from PIL import Image, ImageDraw
+from pglook import WHITE, to_surface
 
-from wmo import describe
-
-SUN        = (250, 196, 64)
-MOON       = (220, 226, 240)
-CLOUD      = (176, 188, 204)
-CLOUD_DARK = (120, 132, 150)
-RAIN       = (96,  170, 240)
-SNOW       = (238, 242, 248)
+SUN, MOON, BOLT = (255, 208, 84), (244, 240, 220), (255, 214, 92)
+SAME = {"drizzle": "rain", "showers": "rain"}
 
 
-def draw_cloud(surf, cx, cy, s, colour):
-    pygame.draw.circle(surf, colour, (int(cx - s * 0.22), int(cy + s * 0.04)), int(s * 0.2))
-    pygame.draw.circle(surf, colour, (int(cx + s * 0.05), int(cy - s * 0.08)), int(s * 0.27))
-    pygame.draw.circle(surf, colour, (int(cx + s * 0.28), int(cy + s * 0.06)), int(s * 0.18))
-    pygame.draw.rect(surf, colour, (cx - s * 0.22, cy + s * 0.04, s * 0.5, s * 0.2))
+@functools.lru_cache(maxsize=64)
+def small(icon, size, is_day=True):
+    """A row's icon for a common/wmo.py icon kind."""
+    kind, n = SAME.get(icon, icon), size * 4
+    im = Image.new("RGBA", (n, n), WHITE + (0,))
+    d, k = ImageDraw.Draw(im), n / 100
 
+    def dot(x, y, r, c):
+        d.ellipse(((x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k), fill=c)
 
-def draw_sun(surf, cx, cy, s, is_day, bg):
-    r = s * 0.2
-    if not is_day:                                   # crescent moon
-        pygame.draw.circle(surf, MOON, (int(cx), int(cy)), int(r * 1.2))
-        pygame.draw.circle(surf, bg, (int(cx + r * 0.6), int(cy - r * 0.4)), int(r * 1.05))
-        return
-    for i in range(8):
-        a = math.radians(i * 45)
-        pygame.draw.line(surf, SUN, (cx + math.cos(a) * r * 1.45, cy + math.sin(a) * r * 1.45),
-                         (cx + math.cos(a) * r * 2.0, cy + math.sin(a) * r * 2.0), max(2, int(s / 30)))
-    pygame.draw.circle(surf, SUN, (int(cx), int(cy)), int(r))
+    def crescent(x, y, r):
+        dot(x, y, r, (255, 222, 140))
+        dot(x + r * .47, y - r * .4, r * .9, WHITE + (0,))
 
+    def cloud(dy, c=(236, 242, 250)):
+        for x, y, r in ((30, 56, 17), (50, 44, 24), (72, 55, 18)):
+            dot(x, y + dy, r, c)
+        d.rounded_rectangle((13 * k, (46 + dy) * k, 90 * k, (73 + dy) * k), 13 * k, fill=c)
 
-def draw_icon(surf, code, is_day, cx, cy, s, bg):
-    kind = describe(code)[1]
-    if kind == "clear":
-        draw_sun(surf, cx, cy, s * 1.2, is_day, bg)
-        return
-    if kind in ("partly", "showers"):
-        draw_sun(surf, cx - s * 0.18, cy - s * 0.2, s * 0.9, is_day, bg)
-    dark = kind in ("rain", "thunder", "drizzle", "snow")
-    draw_cloud(surf, cx, cy - s * 0.05, s, CLOUD_DARK if dark else CLOUD)
-    w = max(2, int(s / 28))
-    if kind in ("rain", "showers", "drizzle"):
-        n = 2 if kind == "drizzle" else 3
-        for i in range(n):
-            x = cx - s * 0.16 + i * s * 0.17
-            pygame.draw.line(surf, RAIN, (x, cy + s * 0.28), (x - s * 0.07, cy + s * 0.45), w)
-    elif kind == "snow":
-        for i in range(3):
-            pygame.draw.circle(surf, SNOW, (int(cx - s * 0.16 + i * s * 0.17), int(cy + s * 0.37)), max(2, int(s / 22)))
-    elif kind == "thunder":
-        x, y = cx, cy + s * 0.22
-        pygame.draw.polygon(surf, SUN, [(x, y), (x - s * 0.1, y + s * 0.16), (x, y + s * 0.16),
-                                        (x - s * 0.06, y + s * 0.3), (x + s * 0.1, y + s * 0.1),
-                                        (x + s * 0.01, y + s * 0.1), (x + s * 0.06, y)])
+    if kind == "clear" and is_day:
+        dot(50, 50, 22, SUN)
+        for i in range(8):
+            a = i * math.pi / 4
+            d.line([((50 + math.cos(a) * q) * k, (50 + math.sin(a) * q) * k) for q in (31, 42)], fill=SUN, width=round(7 * k))
+    elif kind == "clear":
+        crescent(50, 50, 30)
+    elif kind == "partly":
+        dot(66, 34, 20, SUN) if is_day else crescent(64, 32, 22)
+        cloud(6)
     elif kind == "fog":
-        for i in range(3):
-            y = cy + s * 0.26 + i * s * 0.1
-            pygame.draw.line(surf, CLOUD, (cx - s * 0.3, y), (cx + s * 0.3, y), w)
+        cloud(-14)
+        for y in (70, 84):
+            d.rounded_rectangle((16 * k, y * k, 84 * k, (y + 7) * k), 3 * k, fill=(206, 216, 228))
+    elif kind in ("rain", "snow", "thunder"):
+        cloud(-12)
+        if kind == "thunder":
+            d.polygon([(x * k, y * k) for x, y in ((54, 62), (36, 82), (49, 82), (42, 98), (66, 76), (53, 76), (62, 62))], fill=BOLT)
+        else:
+            for x in (32, 52, 72):
+                if kind == "snow":
+                    dot(x - 2, 80, 5, WHITE)
+                else:
+                    d.line(((x + 2) * k, 72 * k, (x - 5) * k, 92 * k), fill=(132, 190, 255), width=round(7 * k))
+    else:
+        cloud(0)
+    return to_surface(im.resize((size, size), Image.LANCZOS))

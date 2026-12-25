@@ -47,16 +47,6 @@ def sky_colour(elevation):
     return SKY[-1][1]
 
 
-def luminance(rgb):
-    r, g, b = (c / 255 for c in rgb)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
-def is_light(rgb):
-    """Light faces get dark hands and ticks; dark ones get light."""
-    return luminance(rgb) > 0.5
-
-
 def offset_label(when, tz, home):
     """"+8h", "−5h", "+5h30" relative to home (or "" for the same time)."""
     mins = round(((when.astimezone(tz).utcoffset() - when.astimezone(home).utcoffset()).total_seconds()) / 60)

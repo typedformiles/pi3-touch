@@ -6,35 +6,35 @@ New York, London, Dubai, Tokyo and Sydney.
 Part of [Pi3 Touch](../../README.md). Install the whole project with `mac/deploy.sh`,
 then pick **World Clock** from the menu.
 
-## The faces
+## The clocks
 
-Each face is coloured by the sky in that city right now, worked out from where the sun
+Each clock's tile is the colour of the sky in that city right now, worked out from where the sun
 is there (`sky.py`):
 
-| Sun | Face |
+| Sun | Tile |
 |---|---|
 | well below the horizon | deep navy |
 | twilight | violet, then rose |
 | around sunrise and sunset | gold |
 | up | morning blue, then day blue |
 
-Hands are dark on light faces and light on dark faces, and the second hand is orange. A
+Hands are white and the second hand is orange. A
 small sun or moon below the centre shows whether it's day there. Under each clock is the
 digital time, "tomorrow" or "yesterday" when the date differs from London's, and the
 hours ahead of or behind London. These follow daylight-saving changes automatically.
 
-The header shows today's date in London. The Home and moon (sleep) buttons work as they
-do in the other apps, and the screen dims after 5 minutes without a touch.
+The header shows today's date in London. The screen dims after 5 minutes without a touch.
 
 ## City pages
 
 Tap a clock to open that city. Tap a page along the bottom, or swipe left or right, to
 change page. After 20 seconds without a touch the pages advance every 15 seconds by
-themselves. **‹ Cities**, or 3 minutes without a touch, goes back to the clocks.
+themselves. The arrow at the top, or 3 minutes without a touch, goes back to the clocks. The page is the
+colour of the city's sky.
 
 | Page | Shows | From |
 |---|---|---|
-| **Now** | The local time on that city's sky colour with its clock; the weather now; sunrise, sunset and daylight; tonight's moon (mirrored for Sydney); whether it's a good time to call (daytime, 08:00–22:00, in both places) and the best window; an earthquake of M3.5+ within 300 km in the last day, if there was one | Open-Meteo, USGS, calculated on the Pi |
+| **Now** | The local time on that city's sky colour with its clock; the weather now; sunrise, sunset and daylight; tonight's moon (mirrored for Sydney); whether it's a good time to call (daytime, 08:00–22:00, in both places) and the best window, on a bar of that city's sky through a London day; an earthquake of M3.5+ within 300 km in the last day, if there was one | Open-Meteo, USGS, calculated on the Pi |
 | **Weather** | Now; the next 12 hours (every 2 hours); 5 days; air quality (US AQI), today's UV, and sea temperature with wave height for coastal cities | Open-Meteo forecast, air-quality and marine APIs |
 | **News** | That city's latest headlines (text only) | KQED, New York Times, BBC London, The National, Japan Times, Sydney Morning Herald |
 | **Money** | £1 in the local currency, and the reverse; whether the stock exchange (NYSE, LSE, DFM, TSE, ASX) is open, with a countdown; the next public holidays | Frankfurter (European Central Bank rates), trading hours, Nager.Date |

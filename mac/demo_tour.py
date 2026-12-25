@@ -87,7 +87,7 @@ SWIPE_LEFT = (420, 300, 80, 300)                              # -> next place
 WEATHER = {"wind": (124, 705), "hours": (240, 554), "tide": (356, 705), "back": (60, 32), "home": (442, 32)}
 CLOCK = {"london": (120, 409), "tokyo": (120, 654), "dubai": (360, 409), "sydney": (360, 654), "back": (60, 32),
          "tabs": [(60, 768), (180, 768), (300, 768), (420, 768)],       # Now Weather News Money
-         "home": (408, 31)}
+         "home": (442, 35)}
 MOODE = {"cover": (240, 300), "up_next": (72, 737),                             # with the controls up
          "tabs": [(80, 768), (240, 768), (400, 768)],      # Now, Up Next, For you
          "row2": (240, 219), "close": (240, 100)}
