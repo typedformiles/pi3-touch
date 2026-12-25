@@ -8,6 +8,7 @@ import sys
 import unittest
 import urllib.error
 from datetime import datetime, timedelta
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "apps", "departures"))
@@ -156,8 +157,9 @@ class TestConfig(unittest.TestCase):
 
 try:
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
-    import pygame  # noqa: F401
+    import pygame
     import departures_display
+    import pglook
 except ImportError:
     departures_display = None
 
@@ -165,7 +167,6 @@ except ImportError:
 @unittest.skipUnless(departures_display, "pygame not installed")
 class TestScreens(unittest.TestCase):
     def setUp(self):
-        import pygame
         self.t = NOW.timestamp()
         self.store = dd.Store(CONFIG, fetch=FakeTfl(), clock=lambda: self.t)
         self.app = departures_display.DeparturesDisplay(CONFIG, self.store, screen=pygame.Surface((480, 800)))
@@ -190,13 +191,87 @@ class TestScreens(unittest.TestCase):
 
     def test_taps_and_swipes(self):
         self.store.refresh()
-        self.tap_button("station1")
+        self.tap_button("place")
         self.assertEqual(self.app.station_i, 1)
         self.tap_button("status")
         self.assertTrue(self.app.status_open)
+        self.tap_button("back")
+        self.assertFalse(self.app.status_open)
+        self.tap_button("status")
         self.app.touch_down((100, 400))
         self.app.touch_up((400, 410))
-        self.assertEqual(self.app.station_i, 0)
+        self.assertEqual((self.app.station_i, self.app.status_open), (0, False))
+
+    def test_the_message_closes_itself(self):
+        self.store.refresh()
+        self.tap_button("status")
+        self.app.tick()
+        self.assertTrue(self.app.status_open, "touched recently - leave it alone")
+        self.app.last_touch -= departures_display.BACK_TO_TRAINS + 1
+        self.app.tick()
+        self.assertFalse(self.app.status_open)
+
+    def said(self, now=None):
+        """Every piece of text on the next frame."""
+        out, text = [], self.app.text
+        with mock.patch.object(self.app, "text", lambda s, *a, **k: (out.append(s), text(s, *a, **k))[1]):
+            self.app.draw(now or self.now)
+        return out
+
+    def status(self, severity, words, reason=""):
+        self.store.entries["status"] = {"fetched": self.t, "data": [{"lineStatuses": [
+            {"statusSeverity": severity, "statusSeverityDescription": words, "reason": reason}]}]}
+
+    def test_good_service_has_no_bar(self):
+        self.store.refresh()
+        self.status(10, "Good Service")
+        self.assertIn("Good service", self.said())
+        self.assertNotIn("status", self.app.buttons)
+
+    def test_a_closed_line_says_why(self):
+        self.store.refresh()
+        self.store.entries["910GTAPLOW"]["data"] = []
+        self.status(4, "Planned Closure", "Christmas Day, no service.")
+        said = self.said()
+        for s in ("No trains", "Planned closure", "Christmas Day, no service."):
+            self.assertIn(s, said)
+        self.assertNotIn("status", self.app.buttons, "it all fits: nothing more to open")
+        self.status(4, "Planned Closure", "No service, long story. " * 40)
+        self.app.draw(self.now)
+        self.assertIn("status", self.app.buttons)
+
+    def test_old_times_say_so(self):
+        self.store.refresh()
+        self.assertFalse(any(s.startswith("Times from") for s in self.said()))
+        self.t += departures_display.STALE_AFTER + 1
+        self.assertIn("Times from 21:15", self.said())
+        self.assertNotIn("No trains", self.said(self.now + timedelta(hours=4)), "we don't know that")
+
+    def test_buttons_never_overlap(self):
+        self.store.refresh()
+        with mock.patch.object(departures_display.pgapp, "HOME_REQUEST", os.path.join(ROOT, "request-home")):
+            for i in range(2):
+                for opened in (False, True):
+                    self.app.station_i, self.app.status_open = i, opened
+                    self.app.draw(self.now)
+                    rects = list(self.app.buttons.items())
+                    self.assertIn("home", self.app.buttons)
+                    for n, (a, ra) in enumerate(rects):
+                        for b, rb in rects[n + 1:]:
+                            self.assertFalse(ra.colliderect(rb), (i, opened, a, b))
+
+    def test_text_is_readable(self):
+        d = departures_display
+        for sky in (d.EVENING, d.QUIET):
+            for y in (90, 136, 300, 400, 700):
+                under = d.backdrop(sky).get_at((5, y))[:3]
+                card = pglook.mix(under, d.WHITE, 26 / 255)
+                self.assertGreaterEqual(pglook.contrast(card, d.SOFT), 4.5, y)
+                if y >= 400:
+                    self.assertGreaterEqual(pglook.contrast(card, d.LILAC), 4.5, y)
+                    self.assertGreaterEqual(pglook.contrast(under, d.FAINT), 4.5, y)
+        for colour in (d.WARN, d.BAD):
+            self.assertGreaterEqual(pglook.contrast(colour, d.DARK), 4.5)
 
     def test_redraws_only_when_something_changes(self):
         now = self.now

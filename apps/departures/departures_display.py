@@ -3,17 +3,18 @@
 Departures Display
 Live train times, fullscreen on the HyperPixel 4.0 (480x800 portrait).
 
-Stations (departures.json) run along the top: tap one to switch, or swipe left/right. A
-station can be split into sections by direction (Taplow: to London, to Reading), or show
-one direction with the time each train gets to another station (Paddington westbound,
-and when it reaches Taplow). The line's status sits above the board; tap it to read all
-of TfL's message. Data is fetched in the background (departures_data.Store); the dot top
-right is green when it's fresh.
+Swipe sideways, or tap the station's name, to change station (departures.json). A station can
+be split into sections by direction (Taplow: to London, to Reading), each with its next train
+large and drawn as far down the line as it has minutes to run. Or it shows one direction with
+the time each train gets to another station (Paddington westbound, and when it reaches Taplow).
+Anything wrong on the line shows as a bar above the trains; tap it to read all of TfL's
+message. Data is fetched in the background (departures_data.Store); a note under the line's
+status says so when the times are old.
 """
 
+import functools
 import os
 import sys
-import time
 from datetime import datetime
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -21,120 +22,99 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "..", "common"))
 import departures_data as dd  # noqa: E402
 
-# Use KMS/DRM driver on headless Pi (set before pygame.init)
-if "DISPLAY" not in os.environ and "WAYLAND_DISPLAY" not in os.environ:
-    os.environ.setdefault("SDL_VIDEODRIVER", "kmsdrm")
-    os.environ.setdefault("SDL_KMSDRM_DEVICE_INDEX", "0")
-os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+import pgapp  # noqa: E402
 import pygame  # noqa: E402
-import pgscreen  # noqa: E402
+from pgapp import CARD_W, CARD_X, LEFT, PAD, RIGHT, SCREEN_H, SCREEN_W, TOP_H  # noqa: E402
+from pglook import WHITE, Font, backdrop, disc, mix, to_surface, truncate, wrap  # noqa: E402
+from PIL import Image, ImageDraw  # noqa: E402
 
 # ── Config ────────────────────────────────────────────────────────────────────
-SCREEN_W, SCREEN_H = 480, 800
-POLL = 0.05                 # seconds between checks for touches, new data and the time
-DIM_AFTER = 300             # seconds of inactivity before dimming (5 min)
-DIM_BRIGHTNESS = 120        # 0-255 (higher = brighter when dimmed)
-SWIPE = 80                  # px of sideways travel that counts as a swipe
-STALE_AFTER = 120           # seconds without fresh predictions before the dot turns amber
-HOME_REQUEST = "/run/pi3-touch/request-home"   # Pi3 Touch launcher picks this up
-FONT_DIR = os.environ.get("PI3_FONT_DIR", "/usr/share/fonts/truetype/dejavu")
+STALE_AFTER = 120           # seconds without fresh predictions before saying the times are old
+BACK_TO_TRAINS = 60         # seconds of inactivity before the line's message closes itself
 
 # ── Colours ───────────────────────────────────────────────────────────────────
-BG          = (10,  16,  26)
-BG_CARD     = (22,  32,  48)
-BG_CARD_HI  = (36,  52,  76)
-TEXT_PRI    = (238, 242, 248)
-TEXT_SEC    = (150, 165, 185)
-TEXT_DIM    = (88,  102, 122)
-LINE        = (105, 80,  161)   # Elizabeth line purple
-LINE_LIGHT  = (178, 156, 240)
-OK_GREEN    = (80,  200, 120)
-STALE       = (230, 170, 60)
-BAD_RED     = (225, 70,  80)
+SOFT        = (228, 222, 244)   # second-rank text
+FAINT       = (180, 169, 210)   # trains that don't stop where you're going
+LILAC       = (204, 186, 255)   # minutes
+LINE        = (150, 112, 232)   # Elizabeth line purple, brightened for a dark screen
+DARK        = (28,  18,  56)    # text on a bright colour
+OK_GREEN    = (112, 222, 146)
+WARN        = (255, 196, 92)
+BAD         = (255, 132, 122)
+
+# Top, middle and bottom of the screen: running, and with no trains
+EVENING     = ((92, 62, 164), (52, 34, 104), (20, 14, 44))
+QUIET       = ((62, 54, 96), (38, 32, 66), (16, 13, 32))
 
 # ── Layout constants (portrait 480x800) ───────────────────────────────────────
-PAD     = 16
-LOC_Y   = 58            # station buttons
-LOC_H   = 50
-BOARD_B = SCREEN_H - 10
-ROW_H   = 42
-SHORT_ROW_H = 32        # a train that doesn't go where you're going
-
-
-def load_font(size, bold=False):
-    path = os.path.join(FONT_DIR, "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")
-    try:
-        return pygame.font.Font(path, size)
-    except (OSError, FileNotFoundError):
-        return pygame.font.SysFont("dejavusans,freesans,arial", size, bold=bold)
-
-
-def truncate(text, font, max_width):
-    if font.size(text)[0] <= max_width:
-        return text
-    while text and font.size(text + "…")[0] > max_width:
-        text = text[:-1]
-    return text + "…"
-
-
-def wrap(text, font, width):
-    """Split text into lines no wider than width."""
-    lines, line = [], ""
-    for word in text.split():
-        trial = f"{line} {word}".strip()
-        if line and font.size(trial)[0] > width:
-            lines.append(line)
-            line = word
-        else:
-            line = trial
-    return lines + ([line] if line else [])
+BOARD_T = 136
+BOARD_B = SCREEN_H - 14
+GAP     = 12
+FAR     = 30            # minutes away at which a train is drawn at the far end of the line
 
 
 def hhmm(t):
     return f"{t.astimezone(dd.LOCAL):%H:%M}"
 
 
+def is_good(sev):
+    return sev >= dd.GOOD_SERVICE and sev != 20             # 20: closed for the night
+
+
 def severity_colour(sev):
-    if sev >= dd.GOOD_SERVICE:
-        return OK_GREEN
-    return BAD_RED if sev <= 6 or sev == 20 else STALE      # severe, closures / delays, reduced
+    """Red when it has stopped or nearly; amber for delays and planned closures."""
+    return OK_GREEN if is_good(sev) else BAD if sev in (1, 2, 3, 6, 16) else WARN
 
 
-class DeparturesDisplay:
+@functools.lru_cache(maxsize=4)
+def train(w, right):
+    """A little train w px long, facing right or left."""
+    k = 4 * w / 92
+    img = Image.new("RGBA", (w * 4, round(27 * k)), WHITE + (0,))
+    d = ImageDraw.Draw(img)
+
+    def box(x0, y0, x1, y1, r, colour):
+        d.rounded_rectangle((x0 * k, y0 * k, x1 * k - 1, y1 * k - 1), r * k, fill=colour)
+    box(0, 0, 62, 27, 5, WHITE)
+    box(20, 0, 92, 27, 11, WHITE)
+    box(73, 5, 87, 16, 5, DARK)                             # the driver's window
+    for x in (7, 29, 51):
+        box(x, 6, x + 14, 15, 2, (70, 52, 120))
+    box(4, 20, 88, 24, 1, LINE)
+    img = img.resize((w, round(27 * k / 4)), Image.LANCZOS)
+    return to_surface(img if right else img.transpose(Image.FLIP_LEFT_RIGHT))
+
+
+class DeparturesDisplay(pgapp.App):
+    title = "Departures"
+    soft = SOFT
+
     def __init__(self, config, store, screen=None):
+        super().__init__(screen)
         self.stations = config["stations"]
         self.line_name = {"elizabeth": "Elizabeth line"}.get(config.get("line", "elizabeth"),
                                                              config.get("line", "").title())
         self.store = store
-
-        if screen is None:
-            self.display = pgscreen.Display(SCREEN_W, SCREEN_H, "Departures")
-            screen = self.display.surface
-        else:
-            self.display = None
-            pygame.font.init()
-        self.screen = screen
-
-        self.f_huge  = load_font(56, bold=True)
-        self.f_big   = load_font(34, bold=True)
-        self.f_large = load_font(26, bold=True)
-        self.f_med   = load_font(20)
-        self.f_medb  = load_font(20, bold=True)
-        self.f_small = load_font(16)
-        self.f_smallb = load_font(16, bold=True)
-        self.f_tiny  = load_font(14)
-        self.f_tinyb = load_font(14, bold=True)
-        self.f_loc   = load_font(19, bold=True)
-        self.f_clock = load_font(28, bold=True)
-
         self.station_i = 0
         self.status_open = False
-        self.last_touch = time.time()
-        self.dimmed = False
-        self.sleeping = False
-        self.down = None            # where the current touch started
-        self.buttons = {}           # name -> Rect, rebuilt every frame
-        self.drawn = None           # state() of the frame on screen
+
+        self.f_mins  = Font(108, 700)
+        self.f_hours = Font(66, 700)
+        self.f_title = Font(60, 700)
+        self.f_home  = Font(52, 700)
+        self.f_time  = Font(40, 700)
+        self.f_place = Font(30, 700)
+        self.f_unit  = Font(30, 650)
+        self.f_later = Font(28, 700)
+        self.f_clock = Font(24, 700)
+        self.f_num   = Font(22, 700)
+        self.f_dest  = Font(21, 650)
+        self.f_head  = Font(20, 650)
+        self.f_text  = Font(20, 550)
+        self.f_label = Font(18, 550)
+        self.f_note  = Font(17, 550)
+        self.f_tag   = Font(17, 650)
+        self.f_small = Font(16, 550)
 
     # ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -142,312 +122,261 @@ class DeparturesDisplay:
     def station(self):
         return self.stations[self.station_i]
 
-    def text(self, s, font, colour, pos, anchor="topleft"):
-        surf = font.render(s, True, colour)
-        rect = surf.get_rect(**{anchor: pos})
-        self.screen.blit(surf, rect)
-        return rect
+    def stop(self, x, y, size=20):
+        """A station on the line: a ring."""
+        self.put(disc(size, WHITE), x, y)
+        self.put(disc(round(size * .55), DARK), x, y)
 
-    def card(self, rect, colour=BG_CARD, radius=14):
-        pygame.draw.rect(self.screen, colour, rect, border_radius=radius)
+    # ── The top: clock, buttons, station, line status ─────────────────────────
 
-    def chip_width(self, name):
-        return max(34, self.f_tinyb.size(self.chip_label(name))[0] + 12) if name else 0
-
-    @staticmethod
-    def chip_label(name):
-        return f"P{name}" if name.isdigit() else name
-
-    def platform_chip(self, right, cy, name, colour=LINE):
-        """A small platform badge ending at x = right; returns its left edge."""
-        if not name:
-            return right
-        label = self.chip_label(name)
-        w = self.chip_width(name)
-        r = pygame.Rect(right - w, cy - 12, w, 24)
-        pygame.draw.rect(self.screen, colour, r, border_radius=6)
-        self.text(label, self.f_tinyb, TEXT_PRI, r.center, "center")
-        return r.x
-
-    # ── Chrome: status bar, stations, line status ────────────────────────────
-
-    def draw_status_bar(self, now):
-        self.text(now.strftime("%H:%M"), self.f_clock, TEXT_PRI, (PAD, 12))
-
+    def draw_place(self, now):
+        """The station, a dot for each one there is, and a note if the times are old."""
+        self.line(truncate(self.station["name"], self.f_place, 240), self.f_place, WHITE, PAD, 92)
+        self.draw_dots(len(self.stations), self.station_i)
+        self.buttons["place"] = pygame.Rect(0, TOP_H, 280, 64)
         entry = self.store.get(self.station["stop"])
-        age = time.time() - entry["fetched"] if entry else None
-        if age is not None:
-            self.text(f"updated {datetime.fromtimestamp(entry['fetched']):%H:%M:%S}", self.f_tiny, TEXT_DIM,
-                      (PAD + 92, 24))
-        dot = BAD_RED if age is None else OK_GREEN if age < STALE_AFTER and not self.store.error() else STALE
-        pygame.draw.circle(self.screen, dot, (SCREEN_W - PAD - 8, 28), 8)
+        if entry and self.old(entry):
+            err = self.store.error()
+            note = f"Times from {datetime.fromtimestamp(entry['fetched'], dd.LOCAL):%H:%M}" + (f" ({err})" if err else "")
+            self.line(truncate(note, self.f_note, 340), self.f_note, SOFT, SCREEN_W - PAD, 117, "right")
 
-        # Sleep button (moon crescent) - left of the status dot
-        mx, my, mr = SCREEN_W - PAD - 40, 26, 10
-        pygame.draw.circle(self.screen, TEXT_SEC, (mx, my), mr)
-        pygame.draw.circle(self.screen, BG, (mx + 5, my - 4), mr - 2)
-        self.buttons["sleep"] = pygame.Rect(mx - 18, my - 18, 36, 36)
+    def old(self, entry):
+        return self.store.clock() - entry["fetched"] > STALE_AFTER
 
-        # Home button (house) - back to the Pi3 Touch menu; only when the launcher is installed
-        if os.path.isdir(os.path.dirname(HOME_REQUEST)):
-            hx, hy = SCREEN_W - PAD - 82, 27
-            pygame.draw.polygon(self.screen, TEXT_SEC, [(hx - 13, hy - 1), (hx, hy - 12), (hx + 13, hy - 1)])
-            pygame.draw.rect(self.screen, TEXT_SEC, (hx - 9, hy - 1, 18, 12))
-            pygame.draw.rect(self.screen, BG, (hx - 2, hy + 4, 5, 7))          # door
-            self.buttons["home"] = pygame.Rect(hx - 18, hy - 18, 36, 36)
-
-    def draw_stations(self):
-        n = len(self.stations)
-        gap = 8
-        w = (SCREEN_W - 2 * PAD - gap * (n - 1)) / n
-        for i, st in enumerate(self.stations):
-            r = pygame.Rect(round(PAD + i * (w + gap)), LOC_Y, round(w), LOC_H)
-            sel = i == self.station_i
-            self.card(r, LINE if sel else BG_CARD, radius=12)
-            self.text(truncate(st["name"], self.f_loc, r.w - 10), self.f_loc, TEXT_PRI if sel else TEXT_SEC,
-                      r.center, "center")
-            self.buttons[f"station{i}"] = r
-
-    def draw_line_status(self, y):
-        """The line's status as a card from y; tap it to open TfL's full message. Returns its bottom."""
+    def line_status(self):
+        """What's up with the line: (words, colour, TfL's message). Words are "" until we know."""
         statuses = self.store.status()
-        r = pygame.Rect(PAD, y, SCREEN_W - 2 * PAD, 44)
         if statuses is None:
-            self.card(r)
-            self.text(f"{self.line_name}: checking status…", self.f_small, TEXT_DIM, (r.x + 14, r.centery), "midleft")
-            return r.bottom
-        worst = statuses[0] if statuses else {"severity": dd.GOOD_SERVICE, "text": "Good Service", "reason": ""}
-        col = severity_colour(worst["severity"])
-        reasons = [s["reason"] for s in statuses if s["reason"]]
-        lines = wrap(" ".join(reasons), self.f_tiny, r.w - 28) if reasons else []
-        shown = lines if self.status_open else lines[:1]
-        r.h += len(shown) * 19 + (6 if shown else 0)
-        self.card(r)
-        pygame.draw.circle(self.screen, col, (r.x + 18, r.y + 22), 7)
-        words = " · ".join(dict.fromkeys(s["text"] for s in statuses)) or "Good Service"
-        self.text(truncate(f"{self.line_name}: {words}", self.f_smallb, r.w - 70), self.f_smallb, TEXT_PRI,
-                  (r.x + 34, r.y + 12))
-        if lines:
-            self.text("less" if self.status_open else "more", self.f_tiny, LINE_LIGHT, (r.right - 14, r.y + 14),
-                      "topright")
-            for i, line in enumerate(shown):
-                if i == len(shown) - 1 and len(shown) < len(lines):
-                    line = truncate(line + " …", self.f_tiny, r.w - 28)
-                self.text(line, self.f_tiny, TEXT_SEC, (r.x + 14, r.y + 40 + i * 19))
-            self.buttons["status"] = r
-        return r.bottom
+            return "", OK_GREEN, ""
+        bad = [s for s in statuses if not is_good(s["severity"])]
+        words = ", ".join(dict.fromkeys(s["text"].lower() for s in bad)).capitalize() or "Good service"
+        return words, severity_colour(bad[0]["severity"]) if bad else OK_GREEN, \
+            " ".join(dict.fromkeys(s["reason"] for s in bad if s["reason"]))
 
-    def draw_message(self, top, line1, line2=""):
-        cy = (top + BOARD_B) // 2
-        self.text(line1, self.f_med, TEXT_SEC, (SCREEN_W // 2, cy - 16), "center")
-        if line2:
-            self.text(line2, self.f_small, TEXT_DIM, (SCREEN_W // 2, cy + 18), "center")
+    def draw_line_status(self):
+        """"Good service" beside the station, or a bar with what's wrong. Returns where the trains start."""
+        words, colour, reason = self.line_status()
+        if colour == OK_GREEN:
+            if words:
+                r = self.line(words, self.f_note, SOFT, SCREEN_W - PAD, 90, "right")
+                self.put(disc(10, colour), r.x - 14, 84)
+            return BOARD_T
+        h = 66 if reason else 46
+        self.card(CARD_X, 128, CARD_W, h, 18, 255, colour)
+        self.line(truncate(words, self.f_head, 390), self.f_head, DARK, LEFT, 155 if reason else 158)
+        if reason:
+            self.line(truncate(reason, self.f_note, 390), self.f_note, DARK, LEFT, 180)
+            self.chevron(440, 161, 20, DARK)
+            self.buttons["status"] = pygame.Rect(0, 126, SCREEN_W, h + 6)
+        return 128 + h + GAP
+
+    def draw_waiting(self):
+        err = self.store.error()
+        self.text(f"Fetching trains for {self.station['name']}…", self.f_text, WHITE, (SCREEN_W // 2, 440), "center")
+        if err:
+            self.text(f"({err} - retrying)", self.f_note, SOFT, (SCREEN_W // 2, 474), "center")
 
     # ── Boards ────────────────────────────────────────────────────────────────
 
-    def draw_row(self, d, y, now, dim=False, extra="", h=ROW_H):
-        """One train on a line: time, destination, platform, countdown (and extra under it)."""
-        r = pygame.Rect(PAD - 6, y, SCREEN_W - 2 * PAD + 12, h - 4)
-        col, sec = (TEXT_DIM, TEXT_DIM) if dim else (TEXT_PRI, TEXT_SEC)
-        cy = r.centery - (7 if extra else 0)
-        self.text(hhmm(d["time"]), self.f_medb, col, (PAD + 2, cy), "midleft")
-        cr = self.text(dd.countdown(d["time"], now), self.f_medb, col, (SCREEN_W - PAD, cy), "midright")
-        px = self.platform_chip(cr.x - 12, cy, d["platform"], BG_CARD_HI if dim else LINE)
-        self.text(truncate(d["dest"], self.f_med, px - 88 - 8), self.f_med, col, (PAD + 72, cy), "midleft")
-        if extra:
-            self.text(extra, self.f_tiny, sec, (PAD + 72, cy + 11))
-
-    def draw_hero(self, rect, d, now, label, foot=""):
-        """The next train, big: time and countdown, destination and platform, and a footnote."""
-        self.card(rect, BG_CARD)
-        pygame.draw.rect(self.screen, LINE, (rect.x, rect.y + 10, 5, rect.h - 20), border_radius=2)
-        self.text(label, self.f_small, TEXT_SEC, (rect.x + 18, rect.y + 10))
-        tr = self.text(hhmm(d["time"]), self.f_big, TEXT_PRI, (rect.x + 16, rect.y + 32))
-        self.text(truncate(d["dest"], self.f_medb, rect.right - tr.right - 150), self.f_medb, TEXT_PRI,
-                  (tr.right + 14, tr.centery), "midleft")
+    def draw_mins(self, d, now, baseline):
+        """The minutes until a train, as big as they go."""
         cd = dd.countdown(d["time"], now)
-        self.text(cd, self.f_big, LINE_LIGHT, (rect.right - 14, rect.y + 32), "topright")
-        y = tr.bottom + 8
-        px = rect.x + 18
-        if d["platform"]:
-            px += self.chip_width(d["platform"])
-            self.platform_chip(px, y + 12, d["platform"])
-            px += 10
-        if foot:
-            self.text(truncate(foot, self.f_small, rect.right - 14 - px), self.f_small, TEXT_SEC, (px, y + 2))
-
-    def draw_sections(self, top, now):
-        """A station by direction: per section, the next train big and a few after it."""
-        deps = self.store.departures(self.station, now)
-        if deps is None:
-            return self.draw_waiting(top)
-        sections = self.station["sections"]
-        each = (BOARD_B - top) // len(sections)
-        for k, sec in enumerate(sections):
-            y = top + k * each
-            mine = [d for d in deps if d["direction"] == sec["direction"]]
-            if not mine:
-                self.text(sec["title"], self.f_medb, TEXT_PRI, (PAD, y + 4))
-                self.text("No trains in the next hour or two", self.f_small, TEXT_DIM, (PAD, y + 40))
-                continue
-            hero = pygame.Rect(PAD, y, SCREEN_W - 2 * PAD, 108)
-            first = mine[0]
-            after = f"then {dd.countdown(mine[1]['time'], now)}" if len(mine) > 1 else "last for now"
-            self.draw_hero(hero, first, now, sec["title"], after)
-            ry = hero.bottom + 6
-            for d in mine[1:]:
-                if ry + ROW_H > y + each - 6:
-                    break
-                self.draw_row(d, ry, now)
-                ry += ROW_H
-
-    def draw_journey(self, top, now):
-        """One direction, with when each train gets to the "to" station."""
-        st = self.station
-        to = st["to"]["name"]
-        deps = self.store.departures(st, now)
-        if deps is None:
-            return self.draw_waiting(top)
-        home = [d for d in deps if d["calls"]]
-        hero = pygame.Rect(PAD, top, SCREEN_W - 2 * PAD, 108)
-        if home:
-            d = home[0]
-            mins = round((d["home"] - d["time"]).total_seconds() / 60)
-            foot = f"{to} {'~' if d['estimated'] else ''}{hhmm(d['home'])} · {mins} min ride"
-            self.draw_hero(hero, d, now, f"Next train to {to}", foot)
+        if cd.endswith(" min"):
+            r = self.line(cd[:-4], self.f_mins, WHITE, LEFT - 4, baseline)
+            self.line("min", self.f_unit, WHITE, r.right + 8, baseline)
         else:
-            self.card(hero)
-            self.text(f"Next train to {to}", self.f_small, TEXT_SEC, (hero.x + 18, hero.y + 10))
-            self.text("None in the next hour or two", self.f_medb, TEXT_DIM, (hero.x + 18, hero.y + 46))
-        y = hero.bottom + 14
-        self.text("Westbound" if st.get("direction") == "outbound" else "All trains", self.f_smallb, TEXT_SEC,
-                  (PAD, y))
-        self.text(f"greyed: not stopping at {to}", self.f_tiny, TEXT_DIM, (SCREEN_W - PAD, y + 1), "topright")
-        y += 26
-        for d in deps:
-            h = ROW_H if d["calls"] else SHORT_ROW_H
-            if y + h > BOARD_B:
-                break
-            extra = f"{to} {'~' if d['estimated'] else ''}{hhmm(d['home'])}" if d["calls"] else ""
-            self.draw_row(d, y, now, dim=not d["calls"], extra=extra, h=h)
-            y += h
+            self.line(cd, self.f_mins if cd == "Due" else self.f_hours, WHITE, LEFT - 2, baseline)
 
-    def draw_waiting(self, top):
-        err = self.store.error()
-        self.draw_message(top, f"Fetching trains for {self.station['name']}…", f"({err} - retrying)" if err else "")
+    def draw_card_head(self, y, title, d):
+        self.line(truncate(title, self.f_head, 270), self.f_head, WHITE, LEFT, y)
+        if d and d["platform"]:
+            self.line(f"Platform {d['platform']}", self.f_label, SOFT, RIGHT, y, "right")
+
+    def draw_section(self, sec, deps, y, h, now):
+        """One direction: the next train coming along the line to this station, then the ones after it."""
+        self.card(CARD_X, y, CARD_W, h)
+        roomy = min(1, max(0, (h - 284) / 35))              # there's less room under a status bar
+
+        def at(tight, loose):
+            return y + round(tight + (loose - tight) * roomy)
+        self.draw_card_head(at(34, 38), sec["title"], deps[0] if deps else None)
+        rail = at(170, 194)
+        right = sec["direction"] == "inbound"               # to London is eastwards: drawn left to right
+        pygame.draw.rect(self.screen, LINE, (LEFT, rail - 2, RIGHT - LEFT, 5))
+        self.stop(RIGHT - 10 if right else LEFT + 10, rail)
+        if not deps:
+            self.line("None in the next hour or two", self.f_text, SOFT, LEFT, at(100, 108))
+            return
+        d = deps[0]
+        self.draw_mins(d, now, at(128, 136))
+        self.line(hhmm(d["time"]), self.f_time, WHITE, RIGHT, at(94, 102), "right")
+        self.line(truncate(d["dest"], self.f_text, 170), self.f_text, SOFT, RIGHT, at(126, 134), "right")
+
+        carriage = train(92, right)
+        away = min(1, max(0, (d["time"] - now).total_seconds() / 60 / FAR))
+        travel = round(away * (RIGHT - LEFT - 26 - carriage.get_width()))
+        self.screen.blit(carriage, (RIGHT - 26 - carriage.get_width() - travel if right else LEFT + 26 + travel, rail - 29))
+        for i, d in enumerate(deps[1:4]):
+            x = LEFT + i * (RIGHT - LEFT) // 3
+            self.line(hhmm(d["time"]), self.f_clock, WHITE, x, at(216, 248))
+            self.line(truncate(d["dest"], self.f_note, 130), self.f_note, SOFT, x, at(240, 273))
+            self.line(dd.countdown(d["time"], now), self.f_tag, LILAC, x, at(264, 298))
+
+    def draw_sections(self, deps, top, now):
+        """A station by direction, a card for each."""
+        sections = self.station["sections"]
+        h = (BOARD_B - top - GAP * (len(sections) - 1)) // len(sections)
+        for k, sec in enumerate(sections):
+            self.draw_section(sec, [d for d in deps if d["direction"] == sec["direction"]], top + k * (h + GAP), h, now)
+
+    def draw_journey(self, deps, top, now):
+        """One direction, with when each train gets to the "to" station."""
+        to = self.station["to"]["name"]
+        first = next((d for d in deps if d["calls"]), None)
+        self.card(CARD_X, top, CARD_W, 246)
+        self.draw_card_head(top + 38, f"Next train to {to}", first)
+        rail = top + 184
+        pygame.draw.rect(self.screen, LINE, (42, rail - 2, 396, 5))
+        self.stop(42, rail)
+        self.stop(438, rail)
+        if first:
+            self.draw_mins(first, now, top + 136)
+            self.line(f"{to} at", self.f_label, SOFT, RIGHT, top + 82, "right")
+            self.line(self.home_time(first), self.f_home, WHITE, RIGHT, top + 134, "right")
+            self.screen.blit(train(92, True), (62, rail - 29))
+            r = self.line(hhmm(first["time"]), self.f_head, WHITE, LEFT, top + 223)
+            self.line(truncate(f"{first['dest']} train", self.f_note, 220), self.f_note, SOFT, r.right + 8, top + 223)
+            mins = round((first["home"] - first["time"]).total_seconds() / 60)
+            self.line(f"{mins} min ride", self.f_note, SOFT, RIGHT, top + 223, "right")
+            rest = deps[deps.index(first) + 1:]
+        else:
+            self.line("None in the next hour or two", self.f_text, SOFT, LEFT, top + 108)
+            rest = deps
+
+        # The trains after it, as stops down the line
+        y, x, rows = top + 300, 112, []
+        for d in rest:
+            h = 62 if d["calls"] else 34
+            if y + h > BOARD_B + 6:
+                break
+            rows.append((d, y + h // 2))
+            y += h
+        if not rows:
+            return
+        self.line("After that" if first else "Other trains", self.f_head, WHITE, PAD, top + 284)
+        if any(d["calls"] for d, _ in rows):
+            self.line(f"at {to}", self.f_note, SOFT, SCREEN_W - PAD, top + 284, "right")
+        pygame.draw.rect(self.screen, LINE, (x - 2, top + 300, 5, rows[-1][1] - top - 300))
+        for d, cy in rows:
+            if d["calls"]:
+                self.line(hhmm(d["time"]), self.f_num, WHITE, PAD, cy + 8)
+                self.stop(x, cy, 18)
+                self.line(truncate(d["dest"], self.f_dest, 200), self.f_dest, WHITE, 136, cy - 1)
+                self.line(dd.countdown(d["time"], now), self.f_note, LILAC, 136, cy + 22)
+                self.line(self.home_time(d), self.f_later, WHITE, SCREEN_W - PAD, cy + 9, "right")
+            else:
+                self.line(hhmm(d["time"]), self.f_small, FAINT, PAD, cy + 6)
+                self.put(disc(8, FAINT), x, cy)
+                self.line(truncate(f"{d['dest']}, doesn't stop", self.f_small, 310), self.f_small, FAINT, 136, cy + 6)
+
+    @staticmethod
+    def home_time(d):
+        return ("~" if d["estimated"] else "") + hhmm(d["home"])
+
+    # ── No trains, and the line's message ─────────────────────────────────────
+
+    def draw_message(self, text, y, bottom):
+        """TfL's message, wrapped from baseline y. Returns whether all of it fitted."""
+        n = (bottom - y) // 30 + 1
+        lines = wrap(text, self.f_text, SCREEN_W - 2 * PAD, n + 1)
+        for i, s in enumerate(wrap(text, self.f_text, SCREEN_W - 2 * PAD, n)):
+            self.line(s, self.f_text, SOFT, PAD, y + i * 30)
+        return len(lines) <= n
+
+    def draw_checked(self):
+        entry = self.store.get("status")
+        if entry:
+            self.line(f"From TfL, checked {datetime.fromtimestamp(entry['fetched'], dd.LOCAL):%H:%M}", self.f_note, FAINT, PAD, 770)
+
+    def draw_no_trains(self):
+        """Nothing to show at this station: say so, and why if TfL says."""
+        words, colour, reason = self.line_status()
+        pygame.draw.rect(self.screen, mix(LINE, QUIET[1], .5), (0, 328, SCREEN_W, 5))
+        self.stop(240, 330, 24)
+        self.screen.blit(train(156, True), (58, 281))
+        entry = self.store.get(self.station["stop"])
+        if self.old(entry):                                  # we can't say there are none
+            self.line("No live times", self.f_title, WHITE, PAD, 440)
+            self.line("They'll be back when TfL answers", self.f_text, SOFT, PAD, 478)
+            return
+        self.line("No trains", self.f_title, WHITE, PAD, 440)
+        if colour == OK_GREEN:
+            self.line("None in the next hour or two", self.f_text, SOFT, PAD, 478)
+        else:
+            self.line(truncate(words, self.f_clock, SCREEN_W - 2 * PAD), self.f_clock, colour, PAD, 478)
+            if not self.draw_message(reason, 520, 730):
+                self.buttons["status"] = pygame.Rect(0, 400, SCREEN_W, SCREEN_H - 400)
+        self.draw_checked()
+
+    def draw_status_page(self):
+        """All of TfL's message."""
+        words, colour, reason = self.line_status()
+        y = 124
+        for s in wrap(words, self.f_time, SCREEN_W - 2 * PAD, 3):
+            self.line(s, self.f_time, colour, PAD, y)
+            y += 46
+        self.draw_message(reason, y + 4, 730)
+        self.draw_checked()
 
     # ── Drawing a frame ───────────────────────────────────────────────────────
 
-    def draw(self, now=None):
-        now = now or datetime.now(dd.LOCAL)
-        self.buttons = {}
-        self.screen.fill(BG)
-        self.draw_status_bar(now)
-        self.draw_stations()
-        top = self.draw_line_status(LOC_Y + LOC_H + 10) + 12
-        if self.station.get("sections"):
-            self.draw_sections(top, now)
+    def paint(self, now):
+        if self.status_open and not self.line_status()[2]:   # it's over
+            self.status_open = False
+        deps = self.store.departures(self.station, now)
+        self.screen.blit(backdrop(EVENING if deps or deps is None else QUIET), (0, 0))
+        self.draw_top(now, self.status_open and self.line_name)
+        if self.status_open:
+            self.draw_status_page()
         else:
-            self.draw_journey(top, now)
-        self._apply_dim()
+            self.draw_place(now)
+            if deps is None:
+                self.draw_waiting()
+            elif not deps:
+                self.draw_no_trains()
+            elif self.station.get("sections"):
+                self.draw_sections(deps, self.draw_line_status(), now)
+            else:
+                self.draw_journey(deps, self.draw_line_status(), now)
 
-    def _apply_dim(self):
-        if self.sleeping:
-            alpha = 245                                  # manual sleep - near-black
-        elif self.dimmed:
-            alpha = 255 - DIM_BRIGHTNESS
-        else:
-            return
-        dim = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
-        dim.fill((0, 0, 0, alpha))
-        self.screen.blit(dim, (0, 0))
-
-    # ── Touch handling ────────────────────────────────────────────────────────
+    # ── Touch, and keeping up to date ─────────────────────────────────────────
 
     def turn(self, step):
         self.station_i = (self.station_i + step) % len(self.stations)
+        self.status_open = False
 
-    def touch_down(self, pos):
-        self.down = pos
+    def swiped(self, step):
+        self.turn(step)
 
-    def touch_up(self, pos):
-        """A touch ended: a sideways swipe changes station, anything else is a tap where it started."""
-        start, self.down = self.down or pos, None
-        dx, dy = pos[0] - start[0], pos[1] - start[1]
-        if abs(dx) > SWIPE and abs(dx) > abs(dy) and not (self.sleeping or self.dimmed):
-            self.last_touch = time.time()
-            self.turn(-1 if dx > 0 else 1)
-        else:
-            self.tap(start)
-
-    def tap(self, pos):
-        self.last_touch = time.time()
-        if self.sleeping:
-            self.sleeping = False
-            return  # First touch just wakes from sleep
-        if self.dimmed:
-            self.dimmed = False
-            return  # First touch just wakes from dim
-
-        hit = next((name for name, r in self.buttons.items() if r.collidepoint(pos)), None)
-        if hit == "sleep":
-            self.sleeping = True
-        elif hit == "home":
-            try:
-                open(HOME_REQUEST, "w").close()
-            except OSError as e:
-                print(f"[home] can't request menu: {e}", flush=True)
-        elif hit == "status":
-            self.status_open = not self.status_open
-        elif hit and hit.startswith("station"):
-            self.station_i = int(hit[7:])
+    def tapped(self, hit, pos):
+        if hit == "status":
+            self.status_open = True
+        elif hit == "back":
+            self.status_open = False
+        elif hit == "place":
+            self.turn(1)
 
     def tick(self):
-        """Idle bookkeeping: dimming."""
-        self.dimmed = time.time() - self.last_touch > DIM_AFTER
+        """Idle bookkeeping: dimming, and closing the line's message."""
+        super().tick()
+        if self.idle() > BACK_TO_TRAINS:
+            self.status_open = False
 
-    # ── Main loop ─────────────────────────────────────────────────────────────
+    def now(self):
+        return datetime.now(dd.LOCAL)
 
     def state(self, now):
-        """Everything on screen depends on: what's selected, dimming, the minute and the data."""
-        return (self.station_i, self.status_open, self.dimmed, self.sleeping, now.strftime("%Y-%m-%d %H:%M"),
-                self.store.stamp(), self.store.error())
-
-    def frame(self, now=None):
-        """Redraw only if something on screen would change. Returns True if it drew."""
-        now = now or datetime.now(dd.LOCAL)
-        self.tick()
-        if self.state(now) == self.drawn:
-            return False
-        self.draw(now)
-        self.drawn = self.state(now)
-        return True
-
-    def handle(self, event):
-        """One pygame event. Returns False to quit."""
-        if event.type == pygame.QUIT or (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE):
-            return False
-        # SDL also turns touches into mouse events; take the finger ones only
-        if event.type == pygame.FINGERDOWN:
-            self.touch_down(self.display.point(event))
-        elif event.type == pygame.FINGERUP:
-            self.touch_up(self.display.point(event))
-        elif event.type == pygame.MOUSEBUTTONDOWN and not getattr(event, "touch", False):
-            self.touch_down(self.display.point(event))
-        elif event.type == pygame.MOUSEBUTTONUP and not getattr(event, "touch", False):
-            self.touch_up(self.display.point(event))
-        return True
-
-    def run(self):
-        while True:
-            for event in pygame.event.get():
-                if not self.handle(event):
-                    pygame.quit()
-                    return
-            if self.frame():
-                self.display.present()
-            # Plain sleep: SDL's event.wait() spins on KMS/DRM (no native wait), costing ~8% CPU
-            time.sleep(POLL)
+        return self.station_i, self.status_open, self.store.stamp(), self.store.error()
 
 
 if __name__ == "__main__":

@@ -26,7 +26,8 @@ counts down and restarts whatever was running last; otherwise the menu waits for
 launcher/       the boot menu (launcher.py, apps.json, art/)
 apps/<app>/     one folder per app
 common/         pitouch.py - shared touch input + framebuffer drawing (stdlib only); pglook.py -
-                text, icons and shapes for the pygame apps; fonts/
+                text, icons and shapes for the pygame apps; pgapp.py - what most of them
+                are built on: top row, tabs, touch, dimming, redrawing on change; fonts/
 pi/             install.sh, systemd units, udev rule - runs on the Pi
 mac/            tools you run on the Mac: deploy, find the Pi, send slides, status
 tests/          off-Pi tests (python3 -m unittest discover tests; lua tests/test_rotate.lua)
@@ -103,7 +104,8 @@ only when the network is in range and saved on the Pi - otherwise it stays put.
 4. Give the app a way to create `/run/pi3-touch/request-home`.
 5. pygame apps: start only what you use (`pygame.display.init()` and `pygame.font.init()`,
    not `pygame.init()`, which also starts audio threads) and redraw only when something on
-   screen changes - a Pi 3 repainting at 30 FPS spends over half a core on it.
+   screen changes - a Pi 3 repainting at 30 FPS spends over half a core on it. An app made
+   from `App` in `common/pgapp.py` gets all this: write `paint()`, `state()` and `tapped()`.
 
 ## Hardware notes
 
