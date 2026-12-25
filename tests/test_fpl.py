@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import urllib.error
 from datetime import datetime, timedelta
 
@@ -379,8 +380,13 @@ class TestScreens(unittest.TestCase):
         self.store.refresh()
         self.tap_button("page:Leagues")
         self.assertEqual(self.app.page, "Leagues")
-        self.tap_button("league0")
-        self.assertEqual(self.app.league_i, 0)
+        self.app.draw(self.now)
+        self.assertNotIn("league0", self.app.buttons, "nothing to pick with one league")
+        one = self.app.leagues()
+        with mock.patch.object(self.app, "leagues", lambda: one * 2):
+            self.tap_button("league1")
+        self.assertEqual(self.app.league_i, 1)
+        self.app.league_i = 0
         self.app.touch_down((400, 400))
         self.app.touch_up((100, 410))
         self.assertEqual(self.app.page, "Next")

@@ -5,7 +5,7 @@ as they come in, the team's mini-league tables, and what's coming up before the 
 deadline.
 
 Part of [Pi3 Touch](../../README.md). Install the whole project with `mac/deploy.sh`,
-then pick **FPL Live** from the menu (page 2: swipe left or tap the second dot).
+then pick **FPL Live** from the menu.
 
 ## Screens
 
@@ -13,8 +13,8 @@ Tap a page along the bottom, or swipe left or right, to change page.
 
 | Page | Shows |
 |---|---|
-| **Live** | The gameweek's points so far, the average and highest score, and the overall rank (the arrow compares it with last gameweek's). The starting XI on a pitch: each player's points (captain doubled, bonus included), his game (`NFO 16:30` still to play, `nfo 67'` on now, `IPS FT` over; capitals for home, lower case away), C and V for captain and vice. Underneath is the bench, in order |
-| **Leagues** | The team's mini-league tables, one league at a time (tap a league along the top): rank, move since last gameweek, team and manager, gameweek points and total. The team's own row is highlighted. A league too long to fit shows the top three and the rows around the team |
+| **Live** | The gameweek's points so far, the average and highest score, and the overall rank (the arrow compares it with last gameweek's). The starting XI on a pitch that fills the screen: each player's points (captain doubled, bonus included), his game (`NFO 16:30` still to play, `nfo 67'` on now, `IPS FT` over; capitals for home, lower case away), C and V for captain and vice. Underneath is the bench, in order |
+| **Leagues** | The team's mini-league tables, one league at a time (tap a league along the top if there's more than one): rank, move since last gameweek, team and manager, gameweek points and total. The team's own row is highlighted. A league too long to fit shows the top three and the rows around the team |
 | **Next** | The next deadline and the time left (amber within a day, red within 6 hours), bank and team value; squad players with an injury or doubt flag (FPL's chance of playing) and this week's price changes; the squad's next five gameweeks of fixtures, coloured by FPL's difficulty rating (two in a cell is a double gameweek, an empty cell a blank) |
 
 While a game is on:
@@ -31,9 +31,7 @@ While a game is on:
   until then.
 - A player whose points go up (a goal, an assist, a clean sheet) gets a gold `+n` for 3 minutes.
 
-The dot at the top right is green when all is well, amber when the last fetch failed (the
-app keeps showing what it has cached), and red when there's no data yet. The Home and moon
-(sleep) buttons work as they do in the other apps.
+When a fetch fails the app keeps showing what it has cached, and says why by the clock.
 
 ## Settings
 
