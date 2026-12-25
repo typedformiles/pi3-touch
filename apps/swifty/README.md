@@ -9,7 +9,7 @@ Taylor Swift games on the HyperPixel (480x800 portrait). The games run along the
 | **Showdown** | Two songs at a time: pick the one you love more, and it ranks every song and era |
 
 Part of [Pi3 Touch](../../README.md). Install the whole project with `mac/deploy.sh`,
-then pick **Swifty** from the menu (page 4). It opens on the game played last.
+then pick **Swifty** from the menu. It opens on the game played last.
 
 ## Swiftle
 

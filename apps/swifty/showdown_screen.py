@@ -8,8 +8,8 @@ import time
 
 import pygame
 
-from swifty_ui import (ACCENT, BG, BG_CARD_HI, GOLD, PAD, SCREEN_W, TEXT_DIM, TEXT_PRI, TEXT_SEC,
-                       ink_on, mix, truncate, wrap)
+from swifty_ui import (ACCENT, BG, BG_CARD_HI, GOLD, PAD, SCREEN_W, SHADE, SKY, TEXT_DIM, TEXT_PRI, 
+                       TEXT_SEC, ink_on, mix, truncate, wrap)
 
 VIEWS = ["Battle", "Top songs", "Eras"]
 HEAD_Y = 110
@@ -28,14 +28,14 @@ class ShowdownScreen:
         self.flash = None            # (pair on screen, winner, until) just after a pick
         self.first = 0               # first row shown on Top songs
 
-    def background(self, now):
-        return BG
+    def sky(self, now):
+        return SKY
 
     # ── Drawing ───────────────────────────────────────────────────────────────
 
     def draw(self, now):
         ui = self.ui
-        ui.segments(VIEWS, self.view, ACCENT, BG)
+        ui.segments(VIEWS, self.view, ACCENT)
         if self.view == "Top songs":
             self.draw_top()
         elif self.view == "Eras":
@@ -65,16 +65,16 @@ class ShowdownScreen:
             if not winner:
                 ui.buttons[f"pick:{k}"] = rect
         c = (SCREEN_W // 2, (CARDS[0].bottom + CARDS[1].top) // 2)
-        pygame.draw.circle(ui.screen, BG, c, 28)
-        pygame.draw.circle(ui.screen, GOLD, c, 24)
+        ui.dot(BG, c, 28)
+        ui.dot(GOLD, c, 24)
         ui.text("VS", ui.font(18, True), BG, c, "center")
 
         w = 150
         if self.store.can_undo() and not winner:
-            ui.button("undo", pygame.Rect(PAD, BAR_Y, w, BAR_H), "↶ Undo", BG_CARD_HI, TEXT_SEC)
+            ui.button("undo", pygame.Rect(PAD, BAR_Y, w, BAR_H), "Undo", BG_CARD_HI, TEXT_SEC)
         if not winner:
             ui.button("skip", pygame.Rect(SCREEN_W - PAD - w, BAR_Y, w, BAR_H), "Skip ›", BG_CARD_HI, TEXT_SEC)
-            ui.text("Can't choose?", ui.font(13), TEXT_DIM, (SCREEN_W - PAD - w - 10, BAR_Y + BAR_H // 2),
+            ui.text("Can't choose?", ui.font(14), TEXT_DIM, (SCREEN_W - PAD - w - 10, BAR_Y + BAR_H // 2),
                     "midright")
 
     def draw_card(self, song, rect, winner):
@@ -82,8 +82,7 @@ class ShowdownScreen:
         ui = self.ui
         c = song["colour"]
         ui.card(rect, mix(BG, c, 0.3), radius=20)
-        pygame.draw.rect(ui.screen, c, (rect.x, rect.y, 14, rect.h), border_top_left_radius=20,
-                         border_bottom_left_radius=20)
+        ui.edge(rect, c, 20, 12)
         ui.text(f"{song['short']} · {song['year']}", ui.font(15, True), c, (rect.x + 30, rect.y + 16))
         rating, battles, wins = self.store.rec(song["title"])
         rec = "New!" if not battles else f"won {wins} of {battles}"
@@ -113,9 +112,7 @@ class ShowdownScreen:
             ui.card(badge, GOLD, radius=18)
             ui.text("♥ Winner", ui.font(17, True), BG, badge.center, "center")
         elif winner:
-            veil = pygame.Surface(rect.size, pygame.SRCALPHA)
-            veil.fill((*BG, 150))
-            ui.screen.blit(veil, rect)
+            ui.card(rect, (*BG, 150), radius=20)
 
     def draw_top(self):
         ui = self.ui
@@ -131,13 +128,13 @@ class ShowdownScreen:
             rank = self.first + k + 1
             y = 172 + k * ROW_H
             medal = MEDALS[rank - 1] if rank <= 3 else None
-            pygame.draw.circle(ui.screen, medal or BG_CARD_HI, (PAD + 18, y + 22), 17)
+            ui.dot(medal or BG_CARD_HI, (PAD + 18, y + 22), 17)
             ui.text(str(rank), ui.font(16 if rank < 100 else 13, True), BG if medal else TEXT_PRI, (PAD + 18, y + 22),
                     "center")
             f = ui.serif(23, rank <= 3, True)
             ui.text(truncate(song["title"], f, SCREEN_W - 2 * PAD - 50), f, TEXT_PRI, (PAD + 48, y + 1))
-            pygame.draw.circle(ui.screen, song["colour"], (PAD + 53, y + 35), 5)
-            ui.text(f"{song['short']} · won {wins} of {battles}", ui.font(13), TEXT_SEC, (PAD + 64, y + 27))
+            ui.dot(song["colour"], (PAD + 53, y + 36), 5)
+            ui.text(f"{song['short']}, won {wins} of {battles}", ui.font(14), TEXT_SEC, (PAD + 64, y + 27))
         if len(rows) > PER_PAGE:
             last = min(self.first + PER_PAGE, len(rows))
             ui.text(f"{self.first + 1}–{last} of {len(rows)}", ui.font(15), TEXT_SEC,
@@ -165,9 +162,9 @@ class ShowdownScreen:
             ui.text(str(k + 1) if avg is not None else "", ui.font(16, True), TEXT_SEC, (PAD + 10, y + 13), "center")
             if avg is None:
                 bar = pygame.Rect(PAD + 30, y, full, 26)
-                ui.card(bar, mix(BG, c, 0.2), radius=13)
+                ui.card(bar, SHADE, radius=13)
                 ui.text(album["short"], ui.font(15, True), TEXT_DIM, (bar.x + 12, bar.centery), "midleft")
-                ui.text("not rated yet", ui.font(13), TEXT_DIM, (bar.right - 12, bar.centery), "midright")
+                ui.text("not rated yet", ui.font(14), TEXT_DIM, (bar.right - 12, bar.centery), "midright")
                 continue
             frac = 1 if hi == lo else 0.4 + 0.6 * (avg - lo) / (hi - lo)
             bar = pygame.Rect(PAD + 30, y, round(full * frac), 26)
@@ -175,8 +172,8 @@ class ShowdownScreen:
             ui.text(album["short"], ui.font(15, True), ink_on(c), (bar.x + 12, bar.centery), "midleft")
             if k == 0:
                 ui.star(GOLD, (bar.right - 16, bar.centery), 10)
-            fave = f"♥ {top['title']}" + (f"  ·  {n} songs rated" if n > 1 else "")
-            ui.text(truncate(fave, ui.font(13), full - 10), ui.font(13), TEXT_SEC, (PAD + 42, y + 29))
+            fave = f"♥ {top['title']}" + (f"  ({n} songs rated)" if n > 1 else "")
+            ui.text(truncate(fave, ui.font(14), full - 10), ui.font(14), TEXT_SEC, (PAD + 42, y + 29))
 
     # ── Helpers ───────────────────────────────────────────────────────────────
 

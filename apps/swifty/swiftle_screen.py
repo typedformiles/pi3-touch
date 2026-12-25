@@ -9,8 +9,8 @@ from datetime import datetime, timedelta
 import pygame
 
 import swifty_data as sd
-from swifty_ui import (ACCENT, BEADS, BG, BG_CARD, BG_CARD_HI, GOLD, PAD, RIGHT, SCREEN_W, TEXT_DIM, TEXT_PRI,
-                       TEXT_SEC, WRONG, ink_on, mix, truncate)
+from swifty_ui import (ACCENT, BEADS, BG, BG_CARD, BG_CARD_HI, GOLD, GOOD, BAD, PAD, SCREEN_W, SHADE, SKY, TEXT_DIM,
+                       TEXT_PRI, TEXT_SEC, era_sky, ink_on, mix, truncate)
 
 VIEWS = ["Today", "Practice", "Stats"]
 HEAD_Y = 116                 # puzzle number / beads
@@ -73,11 +73,12 @@ class SwiftleScreen:
         """(background, accent): the era's colours once its colour clue is open."""
         if game and game.clue("colour"):
             c = game.song["colour"]
-            return mix(BG, c, 0.16), c
+            return mix(BG, c, 0.2), c
         return BG, ACCENT
 
-    def background(self, now):
-        return self.theme(self.game(now))[0]
+    def sky(self, now):
+        game = self.game(now)
+        return era_sky(game.song["colour"]) if game and game.clue("colour") else SKY
 
     # ── Drawing ───────────────────────────────────────────────────────────────
 
@@ -85,7 +86,7 @@ class SwiftleScreen:
         ui = self.ui
         game = self.game(now)
         bg, accent = self.theme(game)
-        ui.segments(VIEWS, self.view, accent, bg)
+        ui.segments(VIEWS, self.view, accent)
         if self.view == "Stats":
             self.draw_stats(now)
         elif game is None:
@@ -120,14 +121,15 @@ class SwiftleScreen:
         x0 = SCREEN_W - PAD - r - step * (sd.LIVES - 1)
         y = HEAD_Y + 18
         pygame.draw.line(self.ui.screen, TEXT_DIM, (x0 - r - 4, y), (x0 + step * (sd.LIVES - 1) + r + 4, y), 2)
+        ui = self.ui
         for k in range(sd.LIVES):
             c = (x0 + k * step, y)
             if k < game.lives:
-                pygame.draw.circle(self.ui.screen, BEADS[k % len(BEADS)], c, r)
-                pygame.draw.circle(self.ui.screen, (255, 255, 255), (c[0] - 4, c[1] - 4), 3)
+                ui.dot(BEADS[k % len(BEADS)], c, r)
+                ui.dot((255, 255, 255), (c[0] - 4, c[1] - 4), 3)
             else:
-                pygame.draw.circle(self.ui.screen, BG, c, r)
-                pygame.draw.circle(self.ui.screen, TEXT_DIM, c, r, 2)
+                ui.dot(TEXT_DIM, c, r)
+                ui.dot(BG, c, r - 2)
 
     def draw_clues(self, game, bg, accent):
         ui = self.ui
@@ -136,32 +138,32 @@ class SwiftleScreen:
         for i, (name, after) in enumerate(sd.CLUES):
             r = pygame.Rect(round(PAD + i * (w + gap)), CLUE_Y, round(w), CLUE_H)
             open_ = game.clue(name)
-            ui.card(r, mix(bg, BG_CARD, 0.85) if open_ else mix(bg, BG_CARD, 0.4), radius=12)
-            ui.text(CLUE_NAMES[name], ui.font(12, True), TEXT_SEC if open_ else TEXT_DIM, (r.centerx, r.y + 7),
+            ui.card(r, BG_CARD_HI if open_ else SHADE, radius=12)
+            ui.text(CLUE_NAMES[name], ui.font(14, True), TEXT_SEC if open_ else TEXT_DIM, (r.centerx, r.y + 7),
                     "midtop")
             mid = (r.centerx, r.y + 36)
             if not open_:
-                ui.text(f"after {after} ✗", ui.font(13), TEXT_DIM, mid, "center")
+                ui.text(f"after {after} miss{'es' * (after != 1)}", ui.font(14), TEXT_DIM, mid, "center")
             elif name == "colour":                  # the fans' colour for the era, named
                 c = game.song["swatch"]
                 pill = pygame.Rect(r.x + 8, r.y + 25, r.w - 16, 24)
-                pygame.draw.rect(ui.screen, c, pill, border_radius=12)
-                pygame.draw.rect(ui.screen, TEXT_DIM, pill, 1, border_radius=12)     # so black shows
-                f, s = ui.shrink(game.song.get("colour_name", ""), pill.w - 10, [15, 13, 12])
+                ui.card(pill, c, radius=12)
+                ui.card(pill, TEXT_DIM, radius=12, width=1)                          # so black shows
+                f, s = ui.shrink(game.song.get("colour_name", ""), pill.w - 10, [16, 15, 14, 13, 12])
                 ui.text(s, f, ink_on(c), pill.center, "center")
             else:
                 value = {"year": str(game.song["year"]), "album": game.song["short"],
                          "track": str(game.song["track"])}[name]
-                f, s = ui.shrink(value, r.w - 12, [22, 19, 17, 15, 13])
+                f, s = ui.shrink(value, r.w - 12, [24, 21, 19, 17, 15, 13])
                 ui.text(s, f, TEXT_PRI, mid, "center")
 
     def draw_tiles(self, game, bg, accent):
         ui = self.ui
         width = SCREEN_W - 2 * PAD
         s, gap, space, row_h, lines = tile_layout(game.song["title"], width, TILES_H)
-        f = ui.font(round(s * 0.6), True)
+        f = ui.font(round(s * 0.66), True)
         top = TILES_Y + (TILES_H - (len(lines) * row_h - s // 4)) // 2
-        hidden_fill = mix(bg, BG_CARD_HI, 0.9)
+        hidden_fill = (255, 255, 255, 62)
         shown_fill = mix(accent, bg, 0.45)
         for li, line in enumerate(lines):
             lw = sum(word_width(x, s, gap) for x in line) + space * (len(line) - 1)
@@ -196,7 +198,7 @@ class SwiftleScreen:
     def draw_keys(self, game, accent):
         ui = self.ui
         kw = (SCREEN_W - 2 * KEY_X - 9 * KEY_GAP) / 10
-        f = ui.font(26, True)
+        f = ui.font(28, True)
         for row, keys in enumerate(ROWS):
             x0 = KEY_X + (10 - len(keys)) * (kw + KEY_GAP) / 2
             y = KEYS_Y + row * (KEY_H + KEY_GAP)
@@ -210,7 +212,7 @@ class SwiftleScreen:
                     ui.card(r, accent, radius=10)
                     ui.text(ch, f, ink_on(accent), r.center, "center")
                 else:
-                    ui.card(r, BG, radius=10)
+                    ui.card(r, SHADE, radius=10)
                     ui.text(ch, f, TEXT_DIM, r.center, "center")
 
     def draw_result(self, game, now, accent):
@@ -284,10 +286,9 @@ class SwiftleScreen:
         for k, (d, title, won, misses) in enumerate(st["recent"][:5]):
             ry = y + 28 + k * 42
             day = datetime.fromisoformat(d).date()
-            pygame.draw.circle(ui.screen, RIGHT if won else WRONG, (PAD + 12, ry + 14), 11)
-            ui.text("✓" if won else "✗", ui.font(14, True), TEXT_PRI, (PAD + 12, ry + 14), "center")
-            ui.text(f"#{sd.puzzle_number(day)}", ui.font(15, True), TEXT_SEC, (PAD + 32, ry + 14), "midleft")
-            ui.text(f"{day:%a} {day.day} {day:%b}", ui.font(14), TEXT_DIM, (PAD + 80, ry + 14), "midleft")
+            ui.mark(won, PAD + 12, ry + 14, 22, GOOD if won else BAD)
+            ui.text(f"#{sd.puzzle_number(day)}", ui.font(16, True), TEXT_SEC, (PAD + 32, ry + 14), "midleft")
+            ui.text(f"{day:%a} {day.day} {day:%b}", ui.font(15), TEXT_DIM, (PAD + 80, ry + 14), "midleft")
             ui.text(truncate(title, ui.serif(22, False, True), SCREEN_W - PAD - 190), ui.serif(22, False, True),
                     TEXT_PRI, (PAD + 176, ry + 14), "midleft")
 

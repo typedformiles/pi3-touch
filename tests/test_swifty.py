@@ -332,11 +332,12 @@ class TestScreens(unittest.TestCase):
         self.saves = sd.Saves(tempfile.mkdtemp())
         self.app = swifty_display.SwiftyDisplay(ALBUMS, SONGS, self.saves, screen=pygame.Surface((480, 800)))
         self.now = datetime(2026, 10, 19, 16, 47)
+        self.app.now = lambda: self.now
         self.sw = self.app.games["Swiftle"]
 
     def tap(self, name):
         self.app.draw(self.now)
-        self.app.tap(self.app.ui.buttons[name].center, self.now)
+        self.app.tap(self.app.ui.buttons[name].center)
 
     def test_every_title_fits_its_tiles(self):
         for s in SONGS:
@@ -353,7 +354,7 @@ class TestScreens(unittest.TestCase):
         import swifty_ui as ui
         for a in ALBUMS:
             c = a["colour"]
-            tile = ui.mix(c, ui.mix(ui.BG, c, 0.16), 0.45)
+            tile = ui.mix(c, ui.mix(ui.BG, c, 0.2), 0.45)
             self.assertGreaterEqual(ui.contrast(c, ui.ink_on(c)), 4, a["title"])
             self.assertGreaterEqual(ui.contrast(a["swatch"], ui.ink_on(a["swatch"])), 4, a["title"])
             self.assertGreaterEqual(ui.contrast(tile, ui.ink_on(tile)), 4, a["title"])
@@ -387,7 +388,7 @@ class TestScreens(unittest.TestCase):
             game = st.today(self.now.date() - timedelta(days=k))
             win(st, game, misses=k % 4) if k % 3 else lose(st, game)
         for game in swifty_display.GAMES:
-            self.tap(f"game:{game}")
+            self.tap(f"page:{game}")
             if game == "Swiftle":
                 for view in swiftle_screen.VIEWS:
                     self.tap(f"view:{view}")
@@ -395,7 +396,7 @@ class TestScreens(unittest.TestCase):
         self.assertEqual(self.saves.section("app")["game"], "Showdown")
 
     def test_showdown_pick_glows_then_moves_on(self):
-        self.tap("game:Showdown")
+        self.tap("page:Showdown")
         sc = self.app.games["Showdown"]
         first = self.app.showdown.pair()
         self.tap("pick:1")
@@ -413,7 +414,7 @@ class TestScreens(unittest.TestCase):
         self.assertEqual({s["album"] for s in self.app.showdown.pair()}, {"Red"})
 
     def test_showdown_views_draw_empty_and_full(self):
-        self.tap("game:Showdown")
+        self.tap("page:Showdown")
         for view in showdown_screen.VIEWS:
             self.tap(f"view:{view}")
         st = self.app.showdown
@@ -431,7 +432,7 @@ class TestScreens(unittest.TestCase):
         self.tap("higher")
 
     def test_quiz_round_by_tapping(self):
-        self.tap("game:Quiz")
+        self.tap("page:Quiz")
         self.tap("eras")
         self.tap("era:Midnights")
         self.tap("start")
@@ -448,7 +449,7 @@ class TestScreens(unittest.TestCase):
         self.assertEqual(self.app.quiz.round["pos"], 0)
 
     def test_every_quiz_question_draws(self):
-        self.tap("game:Quiz")
+        self.tap("page:Quiz")
         self.app.draw(self.now)
         quiz = sd.Quiz(ALBUMS, SONGS, random.Random(1))
         seen = set()
@@ -466,7 +467,7 @@ class TestScreens(unittest.TestCase):
     def test_redraws_only_when_something_changes(self):
         self.assertTrue(self.app.frame(self.now))
         self.assertFalse(self.app.frame(self.now))
-        self.app.tap(self.app.ui.buttons["key:E"].center, self.now)
+        self.app.tap(self.app.ui.buttons["key:E"].center)
         self.assertTrue(self.app.frame(self.now))
         self.assertFalse(self.app.frame(self.now))
         self.assertTrue(self.app.frame(self.now + timedelta(minutes=1)))

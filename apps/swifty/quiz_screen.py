@@ -6,8 +6,8 @@ and Scores (the best round in each era, rounds played, how many answers were rig
 import pygame
 
 import swifty_data as sd
-from swifty_ui import (ACCENT, BG, BG_CARD, BG_CARD_HI, GOLD, PAD, RIGHT, SCREEN_W, TEXT_DIM, TEXT_PRI, TEXT_SEC,
-                       WRONG, ink_on, mix, truncate, wrap)
+from swifty_ui import (ACCENT, BAD, BG_CARD, BG_CARD_HI, GOLD, GOOD, PAD, RIGHT, SCREEN_W, SHADE, SKY, TEXT_DIM,
+                       TEXT_PRI, TEXT_SEC, WRONG, ink_on, truncate, wrap)
 
 VIEWS = ["Play", "Scores"]
 HEAD_Y = 110
@@ -25,14 +25,14 @@ class QuizScreen:
         self.view = "Play"
         self.picking = False        # choosing the era for the next round
 
-    def background(self, now):
-        return BG
+    def sky(self, now):
+        return SKY
 
     # ── Drawing ───────────────────────────────────────────────────────────────
 
     def draw(self, now):
         ui = self.ui
-        ui.segments(VIEWS, self.view, ACCENT, BG)
+        ui.segments(VIEWS, self.view, ACCENT)
         if self.view == "Scores":
             self.draw_scores()
         elif self.picking:
@@ -57,18 +57,17 @@ class QuizScreen:
         era = self.store.era
         r = pygame.Rect(PAD, 266, SCREEN_W - 2 * PAD, 76)
         colour = self.store.quiz.album_colour(era) if era else ACCENT
-        ui.card(r, mix(BG, colour, 0.22), radius=16)
-        pygame.draw.rect(ui.screen, colour, (r.x, r.y, 12, r.h), border_top_left_radius=16,
-                         border_bottom_left_radius=16)
+        ui.card(r, SHADE, radius=16)
+        ui.edge(r, colour, 16, 10)
         ui.text("Questions from", ui.font(14), TEXT_SEC, (r.x + 28, r.y + 12))
         f, s = ui.shrink(self.era_name(era), r.w - 170, [26, 22, 19, 17])
         ui.text(s, f, TEXT_PRI, (r.x + 28, r.y + 34))
-        ui.text("Change ›", ui.font(17, True), colour, (r.right - 18, r.centery), "midright")
+        ui.text("Change ›", ui.font(17, True), ACCENT, (r.right - 18, r.centery), "midright")
         ui.buttons["eras"] = r
 
         best, played = self.store.best(era)
         y = 372
-        for label, value in (("Best round", f"{best} / {sd.ROUND}" if best is not None else "-"),
+        for label, value in (("Best round", f"{best} / {sd.ROUND}" if best is not None else "–"),
                              ("Rounds played", str(played))):
             ui.text(label, ui.font(17), TEXT_SEC, (PAD + 12, y))
             ui.text(value, ui.font(22, True), GOLD if label == "Best round" else TEXT_PRI, (SCREEN_W - PAD - 12, y - 3),
@@ -89,10 +88,10 @@ class QuizScreen:
         w = (SCREEN_W - 2 * PAD - (n - 1) * 4) / n
         for k in range(n):
             if k < len(r["answers"]):
-                col = RIGHT if r["answers"][k] == r["questions"][k]["right"] else WRONG
+                col = GOOD if r["answers"][k] == r["questions"][k]["right"] else BAD
             else:
                 col = TEXT_PRI if k == pos else BG_CARD_HI
-            pygame.draw.rect(ui.screen, col, (round(PAD + k * (w + 4)), HEAD_Y + 30, round(w), 6), border_radius=3)
+            ui.card((round(PAD + k * (w + 4)), HEAD_Y + 30, round(w), 6), col, radius=3)
 
         ui.card(CARD, BG_CARD, radius=18)
         ui.text(LABELS.get(q["kind"], ""), ui.font(13, True), ACCENT, (CARD.x + 16, CARD.y + 12))
@@ -105,8 +104,8 @@ class QuizScreen:
             ui.text(q["q"], ui.font(21, True), TEXT_PRI, (CARD.centerx, body.y + 6), "midtop")
             pill = pygame.Rect(0, 0, 200, 40)
             pill.center = (CARD.centerx, body.y + (64 if picked is not None else 84))
-            pygame.draw.rect(ui.screen, q["swatch"], pill, border_radius=20)
-            pygame.draw.rect(ui.screen, TEXT_DIM, pill, 1, border_radius=20)
+            ui.card(pill, q["swatch"], radius=20)
+            ui.card(pill, TEXT_DIM, radius=20, width=1)
         else:
             for size in (27, 25, 23, 21, 19, 17):
                 f = ui.font(size, True)
@@ -122,7 +121,7 @@ class QuizScreen:
             f = ui.font(15)
             lines = wrap(q["note"], f, CARD.w - 32)[:2]
             head = "Right!" if ok else "Not quite"
-            ui.text(head, ui.font(16, True), RIGHT if ok else WRONG, (CARD.x + 16, CARD.bottom - 62))
+            ui.text(head, ui.font(16, True), GOOD if ok else BAD, (CARD.x + 16, CARD.bottom - 62))
             for i, line in enumerate(lines):
                 ui.text(line, f, TEXT_SEC, (CARD.x + 16, CARD.bottom - 40 + i * 19))
 
@@ -139,10 +138,9 @@ class QuizScreen:
             ui.card(br, fill, radius=14)
             x0 = br.x + 18
             if q.get("colours"):
-                pygame.draw.rect(ui.screen, q["colours"][k], (br.x, br.y, 12, br.h), border_top_left_radius=14,
-                                 border_bottom_left_radius=14)
+                ui.edge(br, q["colours"][k], 14, 11)
                 x0 = br.x + 28
-            sizes = [30, 26] if q["kind"] in ("track_no", "year") else [22, 20, 18, 16, 14]
+            sizes = [30, 26] if q["kind"] in ("track_no", "year") else [24, 22, 20, 18, 16, 14]
             f, s = ui.shrink(ans, br.right - 16 - x0, sizes)
             ui.text(s, f, ink, (x0, br.centery), "midleft")
             if picked is None:
@@ -165,16 +163,15 @@ class QuizScreen:
             msg = "A new best!" if score == best and score > 0 else f"Best {best} / {total}"
             ui.text(msg, ui.font(15, True), GOLD if msg.startswith("A new") else TEXT_SEC,
                     (SCREEN_W // 2, sr.bottom + 50), "midtop")
-        y, row_h = 300, 36
+        y, row_h = 306, 36
         for k, (q, a) in enumerate(zip(r["questions"], r["answers"])):
             ry = y + k * row_h
             ok = a == q["right"]
-            pygame.draw.circle(ui.screen, RIGHT if ok else WRONG, (PAD + 10, ry + 17), 9)
-            ui.text("✓" if ok else "✗", ui.font(13, True), TEXT_PRI, (PAD + 10, ry + 17), "center")
+            ui.mark(ok, PAD + 10, ry + 17, 20, GOOD if ok else BAD)
             line = q["title"] if q["kind"] == "fill" else q["q"]
             ui.text(truncate(line, ui.font(14), SCREEN_W - 2 * PAD - 30), ui.font(14), TEXT_SEC, (PAD + 28, ry + 1))
             ui.text(truncate(q["answers"][q["right"]], ui.font(14, True), SCREEN_W - 2 * PAD - 30), ui.font(14, True),
-                    RIGHT if ok else TEXT_PRI, (PAD + 28, ry + 18))
+                    TEXT_PRI, (PAD + 28, ry + 18))
         ui.button("again", pygame.Rect(PAD, BAR_Y, SCREEN_W - 2 * PAD - 150, BAR_H), "Play again ›", ACCENT,
                   ink_on(ACCENT), ui.font(22, True))
         ui.button("change", pygame.Rect(SCREEN_W - PAD - 140, BAR_Y, 140, BAR_H), "Change era", BG_CARD_HI,
@@ -186,23 +183,22 @@ class QuizScreen:
         ui.text("Your scores", ui.serif(30, True, True), TEXT_PRI, (PAD, HEAD_Y - 2))
         rounds = sum(m["played"].values())
         pct = f"{round(100 * m['right'] / m['asked'])}% right" if m["asked"] else "no answers yet"
-        ui.text(f"{rounds} round{'s' * (rounds != 1)} · {pct}", ui.font(15), TEXT_SEC, (PAD + 2, HEAD_Y + 36))
+        ui.text(f"{rounds} round{'s' * (rounds != 1)}, {pct}", ui.font(15), TEXT_SEC, (PAD + 2, HEAD_Y + 36))
         for k, era in enumerate([None] + [a["title"] for a in self.store.albums]):
             y = 168 + k * 42
             r = pygame.Rect(PAD, y, SCREEN_W - 2 * PAD, 36)
             colour = self.store.quiz.album_colour(era) if era else ACCENT
-            ui.card(r, mix(BG, colour, 0.16), radius=10)
-            pygame.draw.rect(ui.screen, colour, (r.x, r.y, 8, r.h), border_top_left_radius=10,
-                             border_bottom_left_radius=10)
+            ui.card(r, SHADE, radius=10)
+            ui.edge(r, colour, 10, 8)
             name = next((a["short"] for a in self.store.albums if a["title"] == era), "All eras")
             ui.text(name, ui.font(16, True), TEXT_PRI, (r.x + 20, r.centery), "midleft")
             best, played = self.store.best(era)
             if played:
-                ui.text(f"{played} played", ui.font(13), TEXT_SEC, (r.right - 100, r.centery), "midright")
+                ui.text(f"{played} played", ui.font(14), TEXT_SEC, (r.right - 100, r.centery), "midright")
                 ui.text(f"{best} / {sd.ROUND}", ui.font(17, True), GOLD if best == sd.ROUND else TEXT_PRI,
                         (r.right - 14, r.centery), "midright")
             else:
-                ui.text("not played", ui.font(13), TEXT_DIM, (r.right - 14, r.centery), "midright")
+                ui.text("not played", ui.font(14), TEXT_DIM, (r.right - 14, r.centery), "midright")
 
     # ── Touch ─────────────────────────────────────────────────────────────────
 

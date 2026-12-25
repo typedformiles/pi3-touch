@@ -1,47 +1,33 @@
 """Colours, fonts and drawing helpers shared by Swifty's games (pygame)."""
+import functools
 import math
-import os
 
 import pygame
+from pglook import Font, Serif, contrast, disc, icon, mix, rounded, to_surface, truncate, wrap  # noqa: F401
+from PIL import Image, ImageDraw
 
 SCREEN_W, SCREEN_H = 480, 800
 PAD = 16
-SEG_Y, SEG_H = 60, 44       # a game's views, under the status bar
-FONT_DIR = os.environ.get("PI3_FONT_DIR", "/usr/share/fonts/truetype/dejavu")
-SERIF_DIR = os.environ.get("PI3_SERIF_DIR", "/usr/share/fonts/truetype/freefont")
+SEG_Y, SEG_H = 58, 42       # a game's views, under the clock
 
 # ── Colours: midnight purple, with the era's colour once it's known ─────────────
+# Four numbers are see-through (the last is how solid, out of 255)
 BG          = (16,  11,  32)
-BG_CARD     = (32,  24,  56)
-BG_CARD_HI  = (52,  42,  86)
-TEXT_PRI    = (248, 242, 252)
-TEXT_SEC    = (180, 166, 206)
-TEXT_DIM    = (112, 98,  142)
-ACCENT      = (222, 176, 255)   # lilac
+BG_CARD     = (255, 255, 255, 28)
+BG_CARD_HI  = (255, 255, 255, 50)
+SHADE       = (6,   3,   16, 90)
+TEXT_PRI    = (255, 255, 255)
+TEXT_SEC    = (234, 222, 246)
+TEXT_DIM    = (204, 188, 224)
+ACCENT      = (232, 192, 255)   # lilac
 GOLD        = (255, 214, 120)
-RIGHT       = (84,  196, 128)
-WRONG       = (232, 84,  100)
+RIGHT       = (44,  140, 88)    # behind white words
+WRONG       = (192, 46,  84)
+GOOD        = (128, 230, 164)   # marks
+BAD         = (255, 132, 150)
+SKY         = ((128, 58, 136), (62, 30, 90), (20, 13, 40))       # top to bottom
 BEADS       = [(255, 150, 190), (255, 186, 130), (255, 226, 120), (150, 226, 170), (140, 200, 255),
                (200, 160, 255)]  # a friendship bracelet
-
-
-def mix(a, b, t):
-    """a moved t of the way to b."""
-    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
-
-
-def luminance(colour):
-    """Relative luminance, as the WCAG contrast rules work it out."""
-    def lin(v):
-        v /= 255
-        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
-    r, g, b = (lin(v) for v in colour)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
-def contrast(a, b):
-    hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
-    return (hi + 0.05) / (lo + 0.05)
 
 
 def ink_on(colour):
@@ -49,74 +35,64 @@ def ink_on(colour):
     return BG if contrast(colour, BG) > contrast(colour, TEXT_PRI) else TEXT_PRI
 
 
-def load_font(size, bold=False):
-    path = os.path.join(FONT_DIR, "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")
-    try:
-        return pygame.font.Font(path, size)
-    except (OSError, FileNotFoundError):
-        return pygame.font.SysFont("dejavusans,freesans,arial", size, bold=bold)
+def era_sky(colour):
+    """The backdrop in an era's colour."""
+    return mix(BG, colour, 0.46), mix(BG, colour, 0.2), mix(BG, colour, 0.06)
 
 
-def load_serif(size, bold=False, italic=False):
-    """GNU FreeSerif (it has italics), else DejaVu Serif, else whatever pygame has."""
-    name = "FreeSerif" + ("Bold" if bold else "") + ("Italic" if italic else "") + ".ttf"
-    for path in (os.path.join(SERIF_DIR, name),
-                 os.path.join(FONT_DIR, "DejaVuSerif-Bold.ttf" if bold else "DejaVuSerif.ttf")):
-        try:
-            return pygame.font.Font(path, size)
-        except (OSError, FileNotFoundError):
-            continue
-    return pygame.font.SysFont("serif", size, bold=bold, italic=italic)
+@functools.lru_cache(maxsize=16)
+def outline(w, h, radius, width, colour):
+    """A smooth rounded frame."""
+    big = Image.new("RGBA", (w * 4, h * 4), colour + (0,))
+    ImageDraw.Draw(big).rounded_rectangle((0, 0, w * 4 - 1, h * 4 - 1), radius * 4, outline=colour + (255,), width=width * 4)
+    return to_surface(big.resize((w, h), Image.LANCZOS))
 
 
-def truncate(text, font, max_width):
-    if font.size(text)[0] <= max_width:
-        return text
-    while text and font.size(text + "…")[0] > max_width:
-        text = text[:-1]
-    return text + "…"
-
-
-def wrap(text, font, width):
-    """Split text into lines no wider than width (a word too long for a line is cut)."""
-    lines, line = [], ""
-    for word in text.split():
-        trial = f"{line} {word}".strip()
-        if line and font.size(trial)[0] > width:
-            lines.append(line)
-            line = word
-        else:
-            line = trial
-    lines += [line] if line else []
-    return [truncate(ln, font, width) for ln in lines]
+@functools.lru_cache(maxsize=64)
+def sparkle(colour, r):
+    """A four-pointed star."""
+    big = Image.new("RGBA", (r * 8, r * 8), colour + (0,))
+    pts = []
+    for k in range(8):
+        a, rr = math.pi / 4 * k - math.pi / 2, (r if k % 2 == 0 else r * 0.32) * 4
+        pts.append((r * 4 + rr * math.cos(a), r * 4 + rr * math.sin(a)))
+    ImageDraw.Draw(big).polygon(pts, fill=colour + (255,))
+    return to_surface(big.resize((r * 2, r * 2), Image.LANCZOS))
 
 
 class Ui:
-    """Drawing on the screen surface; buttons drawn this frame are remembered for taps."""
+    """The games' way of drawing on the app's screen (pgapp.App) and adding to its buttons."""
 
-    def __init__(self, screen):
-        self.screen = screen
-        self.fonts = {}
-        self.buttons = {}           # name -> Rect, rebuilt every frame
+    def __init__(self, app):
+        self.app = app
+        self.screen = app.screen
+        self.text = app.text
+        self.mark = app.mark
+        self.serifs = {}
+
+    @property
+    def buttons(self):
+        return self.app.buttons
 
     def font(self, size, bold=False):
-        if ("sans", size, bold) not in self.fonts:
-            self.fonts[("sans", size, bold)] = load_font(size, bold)
-        return self.fonts[("sans", size, bold)]
+        return self.app.font(size, 700 if bold else 550)
 
     def serif(self, size, bold=False, italic=False):
-        if ("serif", size, bold, italic) not in self.fonts:
-            self.fonts[("serif", size, bold, italic)] = load_serif(size, bold, italic)
-        return self.fonts[("serif", size, bold, italic)]
-
-    def text(self, s, font, colour, pos, anchor="topleft"):
-        surf = font.render(s, True, colour)
-        rect = surf.get_rect(**{anchor: pos})
-        self.screen.blit(surf, rect)
-        return rect
+        if (size, bold, italic) not in self.serifs:
+            self.serifs[size, bold, italic] = Serif(size, bold, italic)
+        return self.serifs[size, bold, italic]
 
     def card(self, rect, colour=BG_CARD, radius=14, width=0):
-        pygame.draw.rect(self.screen, colour, rect, width, border_radius=radius)
+        r, colour = pygame.Rect(rect), tuple(colour)        # (a list, from a saved quiz)
+        surf = outline(r.w, r.h, radius, width, colour[:3]) if width else rounded(r.w, r.h, radius, colour[:3], *colour[3:])
+        self.screen.blit(surf, r)
+
+    def edge(self, rect, colour, radius, width):
+        """The left edge of a card, in a colour."""
+        self.screen.blit(rounded(rect.w, rect.h, radius, tuple(colour)), rect, (0, 0, width, rect.h))
+
+    def dot(self, colour, centre, r):
+        self.app.put(rounded(2 * r, 2 * r, r, colour[:3], *colour[3:]), *centre)
 
     def button(self, name, rect, label, fill, ink, font=None, radius=14):
         self.card(rect, fill, radius=radius)
@@ -131,10 +107,10 @@ class Ui:
                 return f, s
         return f, truncate(s, f, width)
 
-    def segments(self, views, current, accent, bg):
+    def segments(self, views, current, accent):
         """A game's views as a row of pills, the current one filled; buttons "view:<name>"."""
         w = (SCREEN_W - 2 * PAD) / len(views)
-        self.card(pygame.Rect(PAD, SEG_Y, SCREEN_W - 2 * PAD, SEG_H), mix(bg, BG_CARD, 0.8), radius=22)
+        self.card(pygame.Rect(PAD, SEG_Y, SCREEN_W - 2 * PAD, SEG_H), SHADE, radius=22)
         for i, v in enumerate(views):
             r = pygame.Rect(round(PAD + i * w) + 3, SEG_Y + 3, round(w) - 6, SEG_H - 6)
             sel = v == current
@@ -155,26 +131,18 @@ class Ui:
             if era is None:
                 self.card(r, BG_CARD_HI, radius=12)
                 for j, c in enumerate(BEADS):
-                    pygame.draw.circle(self.screen, c, (r.x + 18 + j * 9, r.centery), 5)
+                    self.dot(c, (r.x + 18 + j * 9, r.centery), 5)
                 self.text("Any era", self.font(18, True), TEXT_PRI, (r.x + 80, r.centery), "midleft")
             else:
                 a = next(x for x in albums if x["title"] == era)
-                self.card(r, mix(BG, a["colour"], 0.22), radius=12)
-                pygame.draw.rect(self.screen, a["colour"], (r.x, r.y, 10, r.h), border_top_left_radius=12,
-                                 border_bottom_left_radius=12)
-                f, s = self.shrink(a["short"], r.w - 80, [18, 16, 14])
+                self.card(r, SHADE, radius=12)
+                self.edge(r, a["colour"], 12, 9)
+                f, s = self.shrink(a["short"], r.w - 80, [19, 18, 17, 16, 15])
                 self.text(s, f, TEXT_PRI, (r.x + 22, r.centery), "midleft")
-                self.text(str(a["year"]), self.font(13), TEXT_SEC, (r.right - 12, r.centery), "midright")
+                self.text(str(a["year"]), self.font(14), TEXT_SEC, (r.right - 12, r.centery), "midright")
             if selected is not False and era == selected:
                 self.card(r, TEXT_PRI, radius=12, width=2)
             self.buttons[f"era:{era or ''}"] = r
 
     def star(self, colour, centre, r):
-        """A four-pointed sparkle."""
-        x, y = centre
-        pts = []
-        for k in range(8):
-            a = math.pi / 4 * k - math.pi / 2
-            rr = r if k % 2 == 0 else r * 0.32
-            pts.append((x + rr * math.cos(a), y + rr * math.sin(a)))
-        pygame.draw.polygon(self.screen, colour, pts)
+        self.app.put(sparkle(colour, r), *centre)
