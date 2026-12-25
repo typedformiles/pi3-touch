@@ -29,6 +29,7 @@ if "DISPLAY" not in os.environ and "WAYLAND_DISPLAY" not in os.environ:
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 import pygame  # noqa: E402
 import pgscreen  # noqa: E402
+import switcher  # noqa: E402
 from moode_look import COVER, Look, load_cover, palette, top_fade  # noqa: E402
 from pglook import Font, disc, icon, to_surface, truncate, wrap  # noqa: E402
 
@@ -725,6 +726,8 @@ class MoodeDisplay:
                 self.last_touch = time.time()
             self._prev_song, self._prev_state = song, state
         self._update_dim()
+        if state != "play":
+            switcher.hand_over(time.time() - self.last_touch, self.sleeping)
         with self.lock:
             drawn = self.drawn_state()
             if drawn == self._drawn:

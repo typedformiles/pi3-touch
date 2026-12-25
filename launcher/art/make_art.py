@@ -31,7 +31,8 @@ COLOURS = {"moode-remote": ((226, 72, 120), (92, 30, 120)), "weather": ((66, 152
            "fpl": ((92, 14, 98), (48, 0, 54)), "pihole": ((128, 44, 74), (70, 20, 46)),
            "wotd": ((140, 96, 64), (82, 50, 34)), "apod": ((52, 44, 104), (16, 14, 44)),
            "trivia": ((190, 84, 48), (122, 44, 30)), "swifty": ((196, 112, 170), (120, 58, 130)),
-           "booth-display": ((112, 74, 190), (66, 38, 128))}
+           "booth-display": ((112, 74, 190), (66, 38, 128)), "today": ((250, 150, 84), (104, 52, 140)),
+           "river": ((40, 134, 170), (14, 60, 104)), "sleeve": ((206, 66, 96), (96, 26, 84))}
 PLAIN = ((70, 66, 110), (36, 32, 66))       # an app with no colours yet
 
 
@@ -209,10 +210,40 @@ def icon_swifty(d, s):                      # a friendship bracelet with T S let
     d.polygon(pts, fill=(255, 214, 120))
 
 
+def icon_today(d, s):                       # the sun coming up over two hills
+    gold = (255, 222, 120)
+    for i in range(7):
+        a = math.radians(180 + i * 30)
+        d.line([(s * .5 + math.cos(a) * s * r, s * .56 + math.sin(a) * s * r) for r in (.31, .42)], fill=gold, width=round(s * .05))
+    d.ellipse([s * .27, s * .33, s * .73, s * .79], fill=gold)
+    d.pieslice([s * -.14, s * .56, s * .7, s * 1.24], 180, 360, fill=TXT)
+    d.pieslice([s * .34, s * .62, s * 1.12, s * 1.18], 180, 360, fill=LILAC)
+    d.rectangle([0, s * .9, s, s], fill=(0, 0, 0, 0))
+
+
+def icon_river(d, s):                       # a gauge board standing in the water
+    d.rounded_rectangle([s * .36, s * .08, s * .64, s * .9], radius=s * .03, fill=TXT)
+    for i in range(6):
+        y = s * (.16 + i * .09)
+        d.rectangle([s * .36, y, s * (.56 if i % 2 == 0 else .47), y + s * .035], fill=(24, 40, 70))
+    for y, c in ((.6, (120, 206, 250)), (.74, (70, 160, 226))):
+        top = [(s * (.06 + .88 * i / 40), s * (y + .035 * math.sin(i / 40 * 6 * math.pi))) for i in range(41)]
+        d.polygon(top + [(s * .94, s * .92), (s * .06, s * .92)], fill=c)
+
+
+def icon_sleeve(d, s):                      # a record coming out of a sleeve made of blocks
+    d.ellipse([s * .36, s * .17, s * .98, s * .79], fill=(24, 16, 34))
+    d.ellipse([s * .58, s * .39, s * .76, s * .57], fill=(255, 196, 92))
+    c = ((255, 196, 92), (250, 130, 110), (240, 236, 250), (150, 110, 230), (255, 150, 170), (110, 190, 250))
+    for i in range(16):
+        x, y, q = s * (.06 + i % 4 * .155), s * (.17 + i // 4 * .155), s * .157
+        d.rectangle([x, y, x + q, y + q], fill=c[(i * 5 + i // 4 * 3) % 6])
+
+
 ICONS = {"booth-display": icon_booth, "moode-remote": icon_moode, "weather": icon_weather,
          "world-clock": icon_clock, "energy": icon_energy, "pihole": icon_pihole, "fpl": icon_fpl,
          "departures": icon_departures, "planes": icon_planes, "trivia": icon_trivia, "wotd": icon_wotd,
-         "apod": icon_apod, "swifty": icon_swifty}
+         "apod": icon_apod, "swifty": icon_swifty, "today": icon_today, "river": icon_river, "sleeve": icon_sleeve}
 
 
 def icon(app, size):
@@ -265,16 +296,17 @@ def tile(app, w, h, wide):
             t.paste(ic, (16 * S, 16 * S), ic)
         else:
             ic = icon(app, 120 * S)
-            t.paste(ic, ((w - 144) * S, (h - 120) * S // 2), ic)
+            t.paste(ic, ((w - 150) * S, (h - 120) * S // 2), ic)
         d.text((22 * S, (h - 48) * S), app["name"], font=font(32 * S, 750), fill=WHITE, anchor="ls")
         d.text((22 * S, (h - 20) * S), app["blurb"], font=font(19 * S, 550), fill=(255, 238, 246), anchor="ls")
         return t
-    ic = icon(app, 74 * S)
-    t.paste(ic, ((w - 74) * S // 2, 12 * S), ic)
+    n = min(74, h - 48)
+    ic = icon(app, n * S)
+    t.paste(ic, ((w - n) * S // 2, 12 * S), ic)
     size = 17
     while d.textlength(app["name"], font=font(size * S, 650)) > (w - 12) * S:
         size -= .5
-    d.text((w * S / 2, (h - 20) * S), app["name"], font=font(size * S, 650), fill=WHITE, anchor="ms")
+    d.text((w * S / 2, (h - 15) * S), app["name"], font=font(size * S, 650), fill=WHITE, anchor="ms")
     return t
 
 

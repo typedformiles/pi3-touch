@@ -19,6 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "common"))
 os.environ["PI3_ROTATE"] = "0"                  # tests draw upright unless they say otherwise
 import pitouch  # noqa: E402
+import switcher  # noqa: E402
 
 
 def load(name, path):
@@ -30,6 +31,8 @@ def load(name, path):
 
 showtouch = load("showtouch", "apps/booth-display/showtouch.py")
 launcher = load("launcher", "launcher/launcher.py")
+with mock.patch.dict(sys.modules, launcher=launcher):
+    home = load("home", "launcher/home.py")
 NO_TILE = (0.5, 0.01)           # a touch on the menu's top margin
 
 
@@ -341,7 +344,7 @@ class TestLauncher(unittest.TestCase):
         self.assertEqual(launcher.dot_centres(self.cfg), [], "no dots for one page")
         self.more_apps(4)
         self.assertEqual(launcher.page_count(self.cfg), 2)
-        self.assertEqual([p for p, *_ in launcher.tile_rects(self.cfg)], [0] * 13 + [1] * 4)
+        self.assertEqual([p for p, *_ in launcher.tile_rects(self.cfg)], [0] * 16 + [1] * 4)
         (x0, y), (x1, _) = launcher.dot_centres(self.cfg)
         self.assertEqual(launcher.dot_at(self.cfg, x1 / pitouch.PW, y / pitouch.PH), 1)
         self.assertEqual(launcher.dot_at(self.cfg, x0 / pitouch.PW, (y - 20) / pitouch.PH), 0)
@@ -355,7 +358,7 @@ class TestLauncher(unittest.TestCase):
 
     def test_swipe_turns_page_and_taps_hit_that_page(self):
         self.more_apps(4)
-        nx, ny = self.card_centre(13)                   # first tile on page 2
+        nx, ny = self.card_centre(16)                   # first tile on page 2
         self.assertTrue(self.run_launcher([(0.05, 0.1, 0.5, 0.9, 0.5), (0.2, nx, ny)]))
         self.assertEqual(self.started[-1][-1], "extra-0.target")
 
@@ -372,7 +375,7 @@ class TestLauncher(unittest.TestCase):
         self.assertEqual(self.launcher.page, 1)
 
     def test_tap_starts_app_and_remembers_it(self):
-        nx, ny = self.card_centre(0)
+        nx, ny = self.card_centre([a["id"] for a in self.cfg["apps"]].index("moode-remote"))
         self.assertTrue(self.run_launcher([(0.1, nx, ny)]))
         self.assertEqual(self.started, [["systemctl", "start", "--no-block", "pi3-app-moode-remote.target"]])
         with open(self.dir + "/last-app") as f:
@@ -442,7 +445,7 @@ class TestLauncher(unittest.TestCase):
         self.assertEqual(self.wifi, ["ORBI61", "timiphone"])
 
     def test_wifi_app_without_network_uses_default(self):
-        nx, ny = self.card_centre(0)                     # Moode
+        nx, ny = self.card_centre(0)                     # Today
         self.run_launcher([(0.1, nx, ny)])
         self.assertEqual(self.wifi, ["ORBI61", "ORBI61"])
 
@@ -453,6 +456,66 @@ class TestLauncher(unittest.TestCase):
         for app in self.cfg["apps"]:
             self.assertTrue(os.path.exists(os.path.join(ROOT, "launcher/art", f"banner-{app['id']}.rgb.gz")))
             self.assertTrue(os.path.exists(os.path.join(ROOT, "pi/systemd", app["target"])))
+
+
+class TestSwitching(unittest.TestCase):
+    """Apps asking for the menu or each other (common/switcher.py), and launcher/home.py doing it."""
+
+    def setUp(self):
+        self.run_dir = tempfile.mkdtemp()
+        self.commands = []
+        for p in (mock.patch.object(switcher, "RUN", self.run_dir), mock.patch.object(home, "RUN", self.run_dir),
+                  mock.patch.object(switcher, "_asked", -1e9), mock.patch.object(launcher, "LAST_APP", self.run_dir + "/last-app"),
+                  mock.patch.object(home.subprocess, "run", lambda cmd, check: self.commands.append(cmd))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def ask(self, name, text=""):
+        with open(os.path.join(self.run_dir, name), "w") as f:
+            f.write(text)
+
+    def switched_to(self):
+        home.main()
+        return [c[-1] for c in self.commands if c[0] == "systemctl"]
+
+    def test_open_an_app(self):
+        self.assertTrue(switcher.open_app("weather"))
+        self.assertEqual(self.switched_to(), ["pi3-app-weather.target"])
+        with open(self.run_dir + "/last-app") as f:
+            self.assertEqual(f.read(), "weather")
+        self.assertEqual(os.listdir(self.run_dir), ["last-app"], "the request is used up")
+
+    def test_the_menu(self):
+        self.ask("request-home")
+        self.assertEqual(self.switched_to(), ["pi3-launcher.service"])
+
+    def test_only_apps_on_the_menu_can_be_started(self):
+        for bad in ("ssh.service", "../weather", "", "weather\nrm"):
+            self.commands.clear()
+            self.ask("request-app", bad)
+            self.assertEqual(self.switched_to(), ["pi3-launcher.service"], repr(bad))
+
+    def test_a_crash_with_nothing_asked_gets_the_menu(self):
+        self.assertEqual(self.switched_to(), ["pi3-launcher.service"])
+
+    def test_the_menu_wins(self):
+        self.ask("request-app", "weather")
+        self.ask("request-home")
+        self.assertEqual(self.switched_to(), ["pi3-launcher.service"])
+
+    def test_left_alone_gives_way_to_today_once(self):
+        self.assertFalse(switcher.hand_over(switcher.TODAY_AFTER - 1))
+        self.assertFalse(switcher.hand_over(9999, sleeping=True), "put to sleep by hand: stays dark")
+        self.assertTrue(switcher.hand_over(switcher.TODAY_AFTER))
+        self.assertFalse(switcher.hand_over(switcher.TODAY_AFTER + 1), "asked already")
+        self.assertEqual(self.switched_to(), ["pi3-app-today.target"])
+        self.assertTrue(switcher.came_from_idle())
+        self.assertFalse(switcher.came_from_idle(), "only says so once")
+
+    def test_without_the_launcher_nothing_happens(self):
+        with mock.patch.object(switcher, "RUN", "/no/such/place"):
+            self.assertFalse(switcher.open_app("weather"))
+            self.assertFalse(switcher.hand_over(9999))
 
 
 if __name__ == "__main__":

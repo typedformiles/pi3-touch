@@ -82,7 +82,7 @@ def home():
 
 # Where things are on the upright 480x800 screen (tests/test_demo_tour.py checks most of them)
 MENU_EDGE = (240, 8)                                          # tap: cancel any countdown, stay
-TILE = {"moode": (240, 100), "weather": (88, 263), "clock": (392, 263)}
+TILE = {"moode": (88, 226), "weather": (240, 226), "clock": (240, 350)}
 SWIPE_LEFT = (420, 300, 80, 300)                              # -> next place
 WEATHER = {"wind": (124, 705), "hours": (240, 554), "tide": (356, 705), "back": (60, 32), "home": (442, 32)}
 CLOCK = {"london": (120, 409), "tokyo": (120, 654), "dubai": (360, 409), "sydney": (360, 654), "back": (60, 32),

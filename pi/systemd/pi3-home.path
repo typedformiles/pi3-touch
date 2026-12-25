@@ -1,8 +1,9 @@
 [Unit]
-Description=Pi3 Touch: watch for an app asking to go back to the menu
+Description=Pi3 Touch: watch for an app asking for the menu, or for another app
 
 [Path]
 PathExists=/run/pi3-touch/request-home
+PathExists=/run/pi3-touch/request-app
 
 [Install]
 WantedBy=multi-user.target

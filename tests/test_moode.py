@@ -156,6 +156,19 @@ class TestScreens(unittest.TestCase):
         self.app.bliss_sheet()
         self.app.draw()
 
+    def test_gives_way_to_today_but_never_while_playing(self):
+        self.app.last_touch -= 9999
+        with mock.patch.object(md.switcher, "hand_over") as over:
+            self.app.frame()
+            over.assert_not_called()
+            self.api.state["state"] = "pause"
+            self.app.poll_once()
+            self.app.frame()                          # a change wakes it: idle starts again from here
+            self.assertLess(over.call_args[0][0], 60)
+            self.app.last_touch -= 9999
+            self.app.frame()
+            self.assertGreater(over.call_args[0][0], 9000)
+
     def test_offline_draws(self):
         self.app.connected = False
         self.app.draw()

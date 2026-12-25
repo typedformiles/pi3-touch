@@ -1,0 +1,5 @@
+[Unit]
+Description=Pi3 Touch app: Today
+Wants=pi3-today.service
+Conflicts=pi3-launcher.service
+After=pi3-launcher.service

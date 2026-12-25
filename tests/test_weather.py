@@ -260,6 +260,12 @@ class TestScreens(unittest.TestCase):
             "fetched": 0, "station": {"id": "0104", "name": "Herne Bay"},
             "events": HUNSTANTON + [{"EventType": "HighWater", "DateTime": "2026-10-08T04:01:00", "Height": 6.7}]}
 
+    def test_gives_way_to_today_when_left_alone(self):
+        self.app.last_touch -= 9999
+        with mock.patch.object(weather_display.switcher, "hand_over") as over:
+            self.app.frame(self.now)
+        self.assertGreater(over.call_args[0][0], 9000)
+
     def test_every_page_draws_with_and_without_data(self):
         for filled in (False, True):
             if filled:

@@ -29,6 +29,7 @@ if "DISPLAY" not in os.environ and "WAYLAND_DISPLAY" not in os.environ:
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 import pygame  # noqa: E402
 import pgscreen  # noqa: E402
+import switcher  # noqa: E402
 import weather_sky  # noqa: E402
 import wmo  # noqa: E402
 from pglook import WHITE, Font, icon, mix, rounded, tinted, to_surface, truncate  # noqa: E402
@@ -613,6 +614,7 @@ class WeatherDisplay:
         Returns True if it drew."""
         now = now or datetime.now(wd.LOCAL)
         self.tick()
+        switcher.hand_over(time.time() - self.last_touch, self.sleeping)
         if self.state(now) == self.drawn:
             self.warm(now)
             return False

@@ -1,7 +1,6 @@
 [Unit]
-Description=Pi3 Touch: back to the menu
+Description=Pi3 Touch: back to the menu, or on to another app
 
 [Service]
 Type=oneshot
-ExecStart=/bin/rm -f /run/pi3-touch/request-home
-ExecStart=/bin/systemctl start --no-block pi3-launcher.service
+ExecStart=/usr/bin/python3 /opt/pi3-touch/launcher/home.py

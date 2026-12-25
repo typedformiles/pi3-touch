@@ -23,6 +23,7 @@ if "DISPLAY" not in os.environ and "WAYLAND_DISPLAY" not in os.environ:
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 import pygame  # noqa: E402
 import pgscreen  # noqa: E402
+import switcher  # noqa: E402
 from pglook import WHITE, Font, contrast, disc, icon, rounded, truncate  # noqa: E402
 
 SCREEN_W, SCREEN_H = 480, 800
@@ -53,6 +54,7 @@ class App:
     pages = []
     soft = (222, 228, 240)              # second-rank text
     accent = WHITE                      # the chosen tab's line
+    rests = True                        # gives way to Today once left alone (see switcher)
     cycle_seconds = 0                   # turn the pages by itself this often once left alone (0: don't)
 
     def __init__(self, screen=None):
@@ -264,6 +266,8 @@ class App:
         Returns True if it drew."""
         now = now or self.now()
         self.tick()
+        if self.rests:
+            switcher.hand_over(self.idle(), self.sleeping)
         if self.look(now) == self.drawn:
             return False
         self.draw(now)

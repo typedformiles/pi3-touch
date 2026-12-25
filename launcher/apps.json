@@ -6,16 +6,22 @@
   },
   "layout": {
     "cols": 3,
-    "rows": 4,
+    "rows": 5,
     "margin": 18,
     "gap": 12,
-    "wide_height": 164,
+    "wide_height": 140,
     "dots_y": 791,
     "dot_spacing": 28,
     "banner_top": 630,
     "banner_height": 170
   },
   "apps": [
+    {
+      "id": "today",
+      "name": "Today",
+      "blurb": "What matters right now",
+      "target": "pi3-app-today.target"
+    },
     {
       "id": "moode-remote",
       "name": "Moode",
@@ -33,6 +39,12 @@
       "name": "Departures",
       "blurb": "Trains from Taplow and home",
       "target": "pi3-app-departures.target"
+    },
+    {
+      "id": "river",
+      "name": "River",
+      "blurb": "How high the Thames is",
+      "target": "pi3-app-river.target"
     },
     {
       "id": "world-clock",
@@ -87,6 +99,12 @@
       "name": "Swifty",
       "blurb": "Swiftle, quiz and showdown",
       "target": "pi3-app-swifty.target"
+    },
+    {
+      "id": "sleeve",
+      "name": "Sleeve",
+      "blurb": "Guess the album cover",
+      "target": "pi3-app-sleeve.target"
     },
     {
       "id": "booth-display",
