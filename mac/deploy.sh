@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage: bash mac/deploy.sh        - install/update Pi3 Touch on the Pi (Mac on the same network).
+# Usage: bash mac/deploy.sh        - install/update Pi3 Touch on the Pi (Mac or Linux, on the same network).
 # Packs the repo and installs it over a single SSH connection (kind to slow phone hotspots).
 # Env: PI=<host or IP> (default mooderemote.local), PI_KEY=<ssh key>, SKIP_APT=1
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -9,7 +9,8 @@ KEY=${PI_KEY:-$HOME/.ssh/mooderemote_ed25519}
 echo "Deploying $(git -C "$REPO" describe --always --dirty 2>/dev/null) to $PI..."
 # The install runs as its own job on the Pi, logging to ~/pi3-deploy.log, so a dropped
 # connection can't kill it half way; this end just follows the log until it finishes.
-COPYFILE_DISABLE=1 tar -C "$REPO" --no-xattrs --no-mac-metadata -czf - --exclude '*.png' --exclude '__pycache__' --exclude '.DS_Store' \
+MAC_TAR=$(tar --version | grep -q bsdtar && echo --no-mac-metadata)    # Linux's tar doesn't know it
+COPYFILE_DISABLE=1 tar -C "$REPO" --no-xattrs $MAC_TAR -czf - --exclude '*.png' --exclude '__pycache__' --exclude '.DS_Store' \
     common launcher apps pi |
   ssh -i "$KEY" -o ConnectTimeout=15 -o ServerAliveInterval=15 tim@"$PI" '
     LOG=$HOME/pi3-deploy.log
