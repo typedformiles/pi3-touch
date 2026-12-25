@@ -5,16 +5,17 @@ where the power is coming from, and the greenest times in the next two days to r
 washing machine, dishwasher or car charger.
 
 Part of [Pi3 Touch](../../README.md). Install the whole project with `mac/deploy.sh`,
-then pick **Energy & Grid** from the menu (page 2: swipe left or tap the second dot).
+then pick **Energy & Grid** from the menu.
 
 ## Screens
 
-Tap a place along the top to switch to it. Tap a page along the bottom, or swipe left or
-right, to change page.
+It opens on **Now**, on a sky in the colour of the carbon band. Tap a card for its page; the
+arrow at the top goes back, and so does a minute without a touch. Swipe left or right, or tap
+the place's name, to change place.
 
 | Page | Shows |
 |---|---|
-| **Now** | Carbon intensity this half hour (gCO₂/kWh), its band on the five-step scale (Very low to Very high), and whether the next 3 hours look greener or dirtier; the greenest 3 hours in the next 24 and when they start; the generation mix as a bar with the zero-carbon share |
+| **Now** | Carbon intensity this half hour (gCO₂/kWh), its band on the five-step scale (Very low to Very high), and whether the next 3 hours look greener or dirtier; **Best time to plug in** (the greenest 3 hours in the next 24, tap for Forecast); **Where it's coming from** (the mix as a bar with the zero-carbon share, tap for Mix) |
 | **Mix** | The mix as a ring, split into zero carbon (wind, solar, hydro, nuclear), fossil (gas, coal) and other (biomass, imports); then one bar per fuel, biggest first |
 | **Forecast** | The next 48 hours as half-hourly bars coloured by band, with each day's greenest 3 hours shaded; below, the greenest 3 hours for today, tomorrow and the day after, and the worst 3 hours of the next 24 (Avoid) |
 
@@ -23,10 +24,8 @@ The API sets each half hour's band (the limits come down a little every year). A
 gets the band of the half hour closest to it in value.
 
 The figure is the forecast for the half hour unless the API has a measured value for it
-yet. Measured values only exist for Great Britain, and arrive later. The dot at the top
-right turns green when the data was updated in the last hour, amber when it's older (the app
-keeps showing what it has cached), and red when there's no data yet. The Home and moon
-(sleep) buttons work as they do in the other apps.
+yet. Measured values only exist for Great Britain, and arrive later. If the data
+gets old, the app keeps showing what it has cached and says when it's from.
 
 ## Places
 
@@ -40,8 +39,7 @@ Places are listed in `places.json`:
 A place with a `postcode` (the outward part only, e.g. `SL6`) shows its region (SL6 is
 South England), whose mix and forecast differ a lot from the national ones. A place without
 one shows Great Britain. `window_hours` (3) is how long the "greenest hours" are; set it to
-your washing machine's cycle. `cycle_seconds` (15; 0 turns it off) makes the pages advance
-by themselves once nobody has touched the screen for a minute. Deploy again after editing.
+your washing machine's cycle. Swipe order follows the list. Deploy again after editing.
 
 ## Data
 

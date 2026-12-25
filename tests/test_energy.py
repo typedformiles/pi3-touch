@@ -254,22 +254,33 @@ class TestScreens(unittest.TestCase):
         self.app.touch_down(r.center)
         self.app.touch_up(r.center)
 
-    def test_taps_switch_place_and_page(self):
+    def test_cards_open_pages_and_back_returns(self):
         self.store.refresh()
-        self.tap_button("place1")
-        self.assertEqual(self.app.place_i, 1)
         self.tap_button("page:Forecast")
         self.assertEqual(self.app.page, "Forecast")
-        self.tap_button("place0")
-        self.assertEqual((self.app.place_i, self.app.page), (0, "Forecast"))
-
-    def test_swipe_turns_pages(self):
-        self.app.draw(self.now)
-        self.app.touch_down((400, 400))
-        self.app.touch_up((100, 410))
+        self.tap_button("back")
+        self.tap_button("page:Mix")
         self.assertEqual(self.app.page, "Mix")
+        self.tap_button("back")
+        self.assertEqual(self.app.page, "Now")
+
+    def test_name_and_swipe_change_place(self):
+        self.tap_button("place")
+        self.assertEqual(self.app.place_i, 1)
         self.app.touch_down((100, 400))
         self.app.touch_up((400, 390))
+        self.assertEqual(self.app.place_i, 0)
+        self.app.page = "Mix"
+        self.app.touch_down((400, 400))
+        self.app.touch_up((100, 410))
+        self.assertEqual((self.app.place_i, self.app.page), (1, "Mix"), "the page stays")
+
+    def test_back_to_now_once_left_alone(self):
+        self.app.page = "Forecast"
+        self.app.tick()
+        self.assertEqual(self.app.page, "Forecast")
+        self.app.last_touch -= energy_display.BACK_TO_NOW + 1
+        self.app.tick()
         self.assertEqual(self.app.page, "Now")
 
     def test_redraws_only_when_something_changes(self):
@@ -281,19 +292,9 @@ class TestScreens(unittest.TestCase):
         self.store.refresh()                         # data arrives
         self.assertTrue(self.app.frame(now))
         self.assertFalse(self.app.frame(now))
-        self.app.last_touch -= energy_display.DIM_AFTER + 1
+        self.app.last_touch -= energy_display.pgapp.DIM_AFTER + 1
         self.assertTrue(self.app.frame(now), "dimmed")
         self.assertFalse(self.app.frame(now))
-
-    def test_pages_cycle_after_a_minute_untouched(self):
-        self.app.cycle_seconds = 15
-        self.app.last_touch -= energy_display.CYCLE_IDLE + 1
-        seen = []
-        for _ in range(4):
-            self.app.last_cycle -= 16
-            self.app.tick()
-            seen.append(self.app.page)
-        self.assertEqual(seen, ["Mix", "Forecast", "Now", "Mix"])
 
 
 if __name__ == "__main__":
