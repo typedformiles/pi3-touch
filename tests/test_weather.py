@@ -10,6 +10,7 @@ import tempfile
 import unittest
 import urllib.error
 from datetime import datetime, timedelta
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "apps", "weather"))
@@ -233,8 +234,10 @@ class TestConfig(unittest.TestCase):
 
 try:
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
-    import pygame  # noqa: F401
+    import pygame
+    import pglook
     import weather_display
+    import weather_sky
 except ImportError:
     weather_display = None
 
@@ -277,16 +280,82 @@ class TestScreens(unittest.TestCase):
         self.app.touch_down(r.center)
         self.app.touch_up(r.center)
 
-    def test_taps_switch_location_and_page(self):
+    def test_taps_open_the_detail_and_come_back(self):
         self.fill()
-        self.tap_button("loc1")
+        self.tap_button("place")
         self.assertEqual(self.app.loc_i, 1)
+        for page in ("Wind", "Week", "Tides"):
+            self.tap_button("page:" + page)
+            self.assertEqual(self.app.page, page)
+            if page == "Tides":
+                self.tap_button("day1")
+                self.assertEqual(self.app.tide_day, 1)
+            self.tap_button("back")
+            self.assertEqual(self.app.page, "Now")
         self.tap_button("page:Tides")
-        self.assertEqual(self.app.page, "Tides")
-        self.tap_button("tide-next")
-        self.assertEqual(self.app.tide_day, 1)
-        self.tap_button("loc0")                      # inland: no Tides page, back to Now
-        self.assertEqual(self.app.page, "Now")
+        self.assertEqual(self.app.tide_day, 0, "opens on today")
+        self.tap_button("back")
+        self.tap_button("place")                     # inland: rain where the tide was
+        self.app.draw(self.now)
+        self.assertNotIn("page:Tides", self.app.buttons)
+        self.tap_button("rain")
+        self.assertEqual(self.app.page, "Week")
+
+    def test_buttons_never_overlap(self):
+        self.fill()
+        with mock.patch.object(weather_display, "HOME_REQUEST", os.path.join(ROOT, "request-home")):
+            for i in range(2):
+                self.app.loc_i = i
+                for self.app.page in self.app.pages():
+                    self.app.draw(self.now)
+                    rects = list(self.app.buttons.items())
+                    self.assertIn("home", self.app.buttons)
+                    for n, (a, ra) in enumerate(rects):
+                        for b, rb in rects[n + 1:]:
+                            self.assertFalse(ra.colliderect(rb), (self.app.page, a, b))
+
+    def test_old_forecasts_say_so(self):
+        self.fill()
+        said = []
+        with mock.patch.object(self.app, "line", lambda s, *a: said.append(s) or pygame.Rect(0, 0, 9, 9)):
+            self.app.draw_place(self.now)
+            self.assertFalse(any("Forecast from" in s for s in said))
+            self.store.entries[(wd.slug(INLAND["name"]), "weather")]["fetched"] -= 7200
+            self.app.draw_place(self.now)
+        self.assertTrue(any("Forecast from" in s for s in said))
+
+    def test_missing_numbers_still_draw(self):
+        self.fill()
+        for loc in self.cfg["locations"]:
+            data = self.store.entries[(wd.slug(loc["name"]), "weather")]["data"]
+            for k in ("wind_speed_10m", "wind_gusts_10m", "wind_direction_10m", "temperature_2m", "precipitation_probability"):
+                data["hourly"][k] = [None] * 48
+            for k in ("wind_speed_10m_max", "wind_direction_10m_dominant", "precipitation_probability_max"):
+                data["daily"][k] = [None] * 2
+        tides = self.store.entries[(wd.slug(LOC["name"]), "tides")]
+        tides["events"] = [dict(e, Height=None) if i in (1, 2) else e for i, e in enumerate(tides["events"])]
+        for i in range(2):
+            self.app.loc_i = i
+            for page in self.app.pages():
+                self.app.page = page
+                self.app.draw(self.now)
+
+    def test_the_sky_follows_the_weather_and_the_sun(self):
+        self.fill()
+        self.assertEqual(self.app.sky(self.now), "rain")
+        cur = self.app.weather()["current"]
+        cur["weather_code"] = 0
+        self.assertEqual(self.app.sky(self.now), "clear")
+        self.assertEqual(self.app.sky(local("2026-10-07T18:10")), "dusk")
+        cur["is_day"] = 0
+        self.assertEqual(self.app.sky(local("2026-10-07T22:00")), "clear-night")
+
+    def test_other_places_skies_are_drawn_while_idle(self):
+        self.fill()
+        self.app.frame(self.now)
+        self.assertEqual(self.app.to_warm, [LOC])
+        self.app.frame(self.now)
+        self.assertEqual(self.app.to_warm, [])
 
     def test_redraws_only_when_something_changes(self):
         now = self.now
@@ -297,37 +366,51 @@ class TestScreens(unittest.TestCase):
         self.store.refresh()                         # weather arrives
         self.assertTrue(self.app.frame(now))
         self.assertFalse(self.app.frame(now))
+        self.now = now
         self.tap_button("page:Wind")
         self.assertTrue(self.app.frame(now), "page changed")
         self.app.last_touch -= weather_display.DIM_AFTER + 1
         self.assertTrue(self.app.frame(now), "dimmed")
         self.assertFalse(self.app.frame(now))
 
-    def test_pages_cycle_after_a_minute_untouched(self):
-        self.app.cycle_seconds = 15
-        self.app.loc_i = 1                           # coastal: Now, Wind, Week, Tides
+    def test_goes_back_to_now_after_a_minute_untouched(self):
+        self.app.page = "Wind"
         self.app.tick()
-        self.assertEqual(self.app.page, "Now", "touched recently - leave it alone")
-        self.app.last_touch -= weather_display.CYCLE_IDLE + 1
-        self.app.last_cycle -= 16
-        seen = []
-        for _ in range(5):
-            self.app.tick()
-            seen.append(self.app.page)
-            self.app.last_cycle -= 16
-        self.assertEqual(seen, ["Wind", "Week", "Tides", "Now", "Wind"])
+        self.assertEqual(self.app.page, "Wind", "touched recently - leave it alone")
+        self.app.last_touch -= weather_display.BACK_TO_NOW + 1
         self.app.tick()
-        self.app.tick()
-        self.assertEqual(self.app.page, "Week", "no faster than every cycle_seconds")
+        self.assertEqual(self.app.page, "Now")
 
-    def test_swipe_turns_pages(self):
+    def test_swipe_changes_place(self):
         self.app.draw(self.now)
         self.app.touch_down((400, 400))
         self.app.touch_up((100, 410))
-        self.assertEqual(self.app.page, "Wind")
+        self.assertEqual(self.app.loc_i, 1)
+        self.app.page = "Tides"
         self.app.touch_down((100, 400))
         self.app.touch_up((400, 390))
-        self.assertEqual(self.app.page, "Now")
+        self.assertEqual((self.app.loc_i, self.app.page), (0, "Now"), "no tides inland")
+
+
+@unittest.skipUnless(weather_display, "pygame not installed")
+class TestSkies(unittest.TestCase):
+    def test_every_weather_code_has_a_sky_and_an_icon(self):
+        for code in list(wd.CODES) + [None]:
+            for is_day in (0, 1):
+                for near_sun in (False, True):
+                    self.assertIn(weather_sky.sky_kind(wd.describe(code)[1], is_day, near_sun), weather_sky.SKIES)
+                self.assertEqual(weather_sky.small(wd.describe(code)[1], 38, bool(is_day)).get_size(), (38, 38))
+
+    def test_text_is_readable_on_every_sky(self):
+        """White and soft text against the finished picture, where the words go."""
+        for kind in weather_sky.SKIES:
+            wash = weather_sky.colours(kind)
+            for y in (470, 520, 600, 660, 760):
+                under = wash.getpixel((40, y))
+                self.assertGreaterEqual(pglook.contrast(under, weather_display.WHITE), 4.5, (kind, y))
+                card = pglook.mix(under, weather_display.WHITE, 30 / 255) if y > 496 else under
+                self.assertGreaterEqual(pglook.contrast(card, weather_display.SOFT), 4.5, (kind, y))
+            self.assertGreaterEqual(pglook.contrast(wash.getpixel((40, 40)), weather_display.WHITE), 3, kind)   # big, bold
 
 
 if __name__ == "__main__":

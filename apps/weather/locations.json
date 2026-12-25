@@ -1,5 +1,4 @@
 {
-  "cycle_seconds": 15,
   "locations": [
     {"name": "Maidenhead", "lat": 51.535, "lon": -0.7108},
     {"name": "Hunstanton", "lat": 52.938, "lon": 0.490, "tide_station": "Hunstanton"},

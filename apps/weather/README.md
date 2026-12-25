@@ -8,23 +8,23 @@ then pick **Weather** from the menu.
 
 ## Screens
 
-Tap a place along the top to switch to it. Tap a page along the bottom, or swipe left or
-right, to change page.
+**Now** fills the screen with the sky as it is, day or night, at the place named at the top.
+Swipe left or right, or tap the name, to change place. Tap a part of it for the detail, and
+the arrow top left to come back (it goes back by itself after a minute).
 
-| Page | Shows |
-|---|---|
-| **Now** | Temperature and conditions; wind speed, gusts, direction (compass) and Beaufort force; the tide (rising or falling, and the next high or low) at the coast, or the chance of rain in the next 3 hours inland; sunrise and sunset |
-| **Wind** | The next 12 hours: direction, speed and gusts in knots, as coloured bars |
-| **Week** | 7 days: conditions, high and low temperature, strongest wind and gust, chance of rain |
-| **Tides** | Only for places with a `tide_station`. Rising or falling and the height now; time to the next high and low; the day's tide curve and high and low table; the arrows step through 7 days |
+| Screen | Tap | Shows |
+|---|---|---|
+| **Now** | | Temperature, conditions, the day's high and low, and what it feels like; the next 10 hours; wind speed, gusts, direction and Beaufort force; the next high or low tide at the coast, or the chance of rain in the next 3 hours inland; the next sunrise or sunset |
+| **Wind** | the wind | A compass, and the next 12 hours in knots: a bar for the wind in its colour with the gusts paler above it, and an arrow for the direction; when it will be strongest |
+| **Week** | the hours, or the rain | 7 days: conditions, chance of rain, low and high temperature on the week's scale, strongest wind |
+| **Tides** | the tide | Only for places with a `tide_station`. Rising or falling, the height now and the next high or low; the day's tide curve with its highs and lows; tap a day along the bottom for the next 7 |
 
 Wind colours (knots): grey under 5 · green 5–11 · yellow 12–17 · orange 18–24 · red 25+.
 Wind arrows point the way the wind is blowing, as on weather maps. The text gives the
 direction it comes from.
 
-The dot at the top right turns green when the weather was updated in the last hour,
-amber when it's older (the app keeps showing what it has cached), and red when there's
-no data yet. The Home and moon (sleep) buttons work as they do in Moode Remote.
+When the forecast is over an hour old, a note under the place's name says when it's from (the
+app keeps showing what it has cached). The Home and moon (sleep) buttons work as they do in Moode.
 
 ## Places
 
@@ -35,8 +35,7 @@ Places are listed in `locations.json`:
 ```
 
 `tide_station` is an ADMIRALTY station name. The app looks the name up once and
-remembers it. `cycle_seconds` (15 here; 0 turns it off) makes the pages advance by
-themselves once nobody has touched the screen for a minute. Deploy again after editing.
+remembers it. Deploy again after editing.
 
 ## Data
 
