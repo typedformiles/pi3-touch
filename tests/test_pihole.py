@@ -364,7 +364,7 @@ class TestScreens(unittest.TestCase):
         self.mon.pause(300)
         self.mon.refresh()
         self.assertTrue(self.app.frame(self.now))
-        self.app.drawn = self.app.state(self.now)
+        self.app.drawn = self.app.look(self.now)
         orig = time.time
         try:
             time.time = lambda: orig() + 1.2         # the countdown moves on

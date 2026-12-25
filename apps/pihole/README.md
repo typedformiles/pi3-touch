@@ -4,11 +4,12 @@ What the network's [Pi-hole](https://pi-hole.net/) is blocking, on the HyperPixe
 portrait), with a button to pause blocking when it breaks a website.
 
 Part of [Pi3 Touch](../../README.md). Install the whole project with `mac/deploy.sh`, save
-the Pi-hole's app password (below), then pick **Pi-hole** from the menu (page 2).
+the Pi-hole's app password (below), then pick **Pi-hole** from the menu.
 
 ## Screens
 
-The strip under the clock shows whether blocking is on and has a **Pause** button: pick
+The screen is green while blocking is on, amber while it's paused and red when it's off. The
+strip under the clock says so too, and has a **Pause** button: pick
 30 seconds, 5 minutes, 30 minutes or an hour. The Pi-hole turns blocking back on by itself
 when the time is up, and the strip counts down until then. **Resume** turns it back on early.
 If blocking was turned off some other way, with no timer, the strip says *Blocking off* and
@@ -22,10 +23,7 @@ Tap a page along the bottom, or swipe left or right, to change page.
 | **Top** | The most blocked domains, the most allowed domains, or the busiest devices (tap to switch) |
 | **Live** | The latest lookups, updated every 3 seconds: blocked in red with a cross, answered from the cache in blue, the rest in green |
 
-The dot at the top right is green while the Pi-hole answers, amber when it has stopped
-answering (the screen keeps what it last had, and the reason shows next to the clock), and
-red before the first answer. The Home and moon (sleep) buttons work as they do in the
-other apps.
+If the Pi-hole stops answering, the screen keeps what it last had and says why.
 
 ## Setup
 
