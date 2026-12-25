@@ -4,7 +4,7 @@ A quiz on the HyperPixel (480x800 portrait): rounds of ten questions, multiple c
 true/false, in 24 topics and three difficulties. Good for passing round at quiz night.
 
 Part of [Pi3 Touch](../../README.md). Install the whole project with `mac/deploy.sh`,
-then pick **Trivia** from the menu (page 3).
+then pick **Trivia** from the menu.
 
 ## Playing
 
@@ -19,9 +19,7 @@ then pick **Trivia** from the menu (page 3).
 - Questions don't come round again until a topic runs out. Then the app says so and
   offers to start them again.
 
-The dot at the top right is green when questions are stocked for the topic, amber when
-the last fetch failed (play carries on from the stock), and red when there are none yet.
-The Home and moon (sleep) buttons work as they do in the other apps.
+When a fetch fails, play carries on from the stock.
 
 ## Settings
 

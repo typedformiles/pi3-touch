@@ -225,6 +225,14 @@ class TestScreens(unittest.TestCase):
         self.assertFalse(any(k.startswith("answer") for k in self.app.buttons))
         self.assertEqual(len(self.app.results), 1)
 
+    def test_a_double_tap_answers_once(self):
+        self.fill()
+        self.app.start_round()
+        self.app.draw()
+        for name in ("answer0", "answer1"):              # no redraw between the two
+            self.app.tap(self.app.buttons[name].center)
+        self.assertEqual((self.app.picked, len(self.app.results)), (0, 1))
+
     def test_waits_for_questions_then_starts(self):
         self.app.mode, self.app.questions = "question", []
         self.app.draw()
