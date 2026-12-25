@@ -2,7 +2,7 @@
 
 Taps and swipes are written straight into the touchscreen's input device, so the menu and
 the apps see them exactly like a finger (and the 180-degree mounting is honoured). The tour
-only navigates - in Moode Remote it opens menus and tabs but never plays or changes music.
+only navigates - in Moode it opens a menu and the tabs but never plays or changes music.
 
     python3 demo_tour.py [delay]        # the whole tour, starting after `delay` seconds
     python3 demo_tour.py tap X Y        # one tap at upright screen coordinates (480x800)
@@ -80,19 +80,17 @@ def home():
     open(HOME_REQUEST, "w").close()
 
 
-# Where things are on the upright 480x800 screen (from each app's layout constants)
-MENU_TITLE = (240, 100)                                       # tap: cancel the countdown, stay
-TILE = {"booth": (127, 261), "moode": (352, 261), "weather": (127, 501), "clock": (352, 501)}
-SWIPE_LEFT = (420, 450, 80, 450)                              # -> next page/tab
-WEATHER = {"maidenhead": (88, 83), "hunstanton": (240, 83), "herne": (392, 83),
-           "tab4": [(60, 768), (180, 768), (300, 768), (420, 768)],     # Now Wind Week Tides
-           "tide_next": (436, 314), "home": (382, 27)}
+# Where things are on the upright 480x800 screen (tests/test_demo_tour.py checks most of them)
+MENU_EDGE = (240, 8)                                          # tap: cancel any countdown, stay
+TILE = {"moode": (240, 100), "weather": (88, 263), "clock": (392, 263)}
+SWIPE_LEFT = (420, 300, 80, 300)                              # -> next place
+WEATHER = {"wind": (124, 705), "hours": (240, 554), "tide": (356, 705), "back": (60, 32), "home": (442, 32)}
 CLOCK = {"london": (120, 409), "tokyo": (120, 654), "dubai": (360, 409), "sydney": (360, 654), "back": (60, 32),
          "tabs": [(60, 768), (180, 768), (300, 768), (420, 768)],       # Now Weather News Money
          "home": (408, 31)}
-MOODE = {"tabs": [(80, 768), (240, 768), (400, 768)],                   # Now Up Next 4U
-         "bliss": (182, 662), "close": (240, 100), "row2": (240, 219), "page_down": (348, 78),
-         "who": (332, 27), "close_picker": (240, 650), "home": (382, 27)}
+MOODE = {"cover": (240, 300), "up_next": (72, 737),                             # with the controls up
+         "tabs": [(80, 768), (240, 768), (400, 768)],      # Now, Up Next, For you
+         "row2": (240, 219), "close": (240, 100)}
 
 
 def tour(f):
@@ -106,16 +104,18 @@ def tour(f):
 
     tap, swipe = f.tap, f.swipe
     step("menu", home, 2)
-    step("menu: stay", lambda: tap(*MENU_TITLE), 2)
+    step("menu: stay", lambda: tap(*MENU_EDGE), 2)
 
-    # Weather: one of each page - Now, Wind, Week, then tides at the coast
+    # Weather: the sky, wind and week, then the next place along and its tides
     step("Weather: Now", lambda: tap(*TILE["weather"]), 5)
-    step("Weather: Wind", lambda: swipe(*SWIPE_LEFT), 3.5)
-    step("Weather: Week", lambda: swipe(*SWIPE_LEFT), 3)
-    step("Weather: Hunstanton", lambda: tap(*WEATHER["hunstanton"]), 0.8)
-    step("Weather: Hunstanton tides", lambda: tap(*WEATHER["tab4"][3]), 4.5)
+    step("Weather: Wind", lambda: tap(*WEATHER["wind"]), 3.5)
+    step("Weather: back", lambda: tap(*WEATHER["back"]), 1)
+    step("Weather: Week", lambda: tap(*WEATHER["hours"]), 3)
+    step("Weather: back", lambda: tap(*WEATHER["back"]), 1)
+    step("Weather: Hunstanton", lambda: swipe(*SWIPE_LEFT), 3)
+    step("Weather: Hunstanton tides", lambda: tap(*WEATHER["tide"]), 4.5)
     step("menu", lambda: tap(*WEATHER["home"]), 2)
-    step("menu: stay", lambda: tap(*MENU_TITLE), 1)
+    step("menu: stay", lambda: tap(*MENU_EDGE), 1)
 
     # World Clock: the clocks, London's pages, Sydney's exchange rate
     step("World Clock", lambda: tap(*TILE["clock"]), 5.5)
@@ -126,18 +126,15 @@ def tour(f):
     step("Sydney", lambda: tap(*CLOCK["sydney"]), 1)
     step("Sydney: Money", lambda: tap(*CLOCK["tabs"][3]), 4.5)
     step("menu", lambda: tap(*CLOCK["home"]), 2)
-    step("menu: stay", lambda: tap(*MENU_TITLE), 1)
+    step("menu: stay", lambda: tap(*MENU_EDGE), 1)
 
-    # Moode Remote: Now, Bliss, Up Next and a track's menu, 4U, who's listening
-    step("Moode Remote: Now", lambda: tap(*TILE["moode"]), 5)
-    step("Moode: Bliss menu", lambda: tap(*MOODE["bliss"]), 3)
-    step("Moode: close", lambda: tap(*MOODE["close"]), 1)
-    step("Moode: Up Next", lambda: tap(*MOODE["tabs"][1]), 3.5)
+    # Moode: the cover, its controls, Up Next and a track's menu, For you
+    step("Moode: Now", lambda: tap(*TILE["moode"]), 5)
+    step("Moode: the controls", lambda: tap(*MOODE["cover"]), 2.5)
+    step("Moode: Up Next", lambda: tap(*MOODE["up_next"]), 3.5)
     step("Moode: a track's menu", lambda: tap(*MOODE["row2"]), 2.5)
     step("Moode: close", lambda: tap(*MOODE["close"]), 1)
-    step("Moode: 4U", lambda: tap(*MOODE["tabs"][2]), 4)
-    step("Moode: who's listening", lambda: tap(*MOODE["who"]), 2.5)
-    step("Moode: close", lambda: tap(*MOODE["close_picker"]), 1)
+    step("Moode: For you", lambda: tap(*MOODE["tabs"][2]), 4)
     step("Moode: Now (the end)", lambda: tap(*MOODE["tabs"][0]), 3)
     print(f"tour done in {time.time() - t0:.0f}s", flush=True)
 
