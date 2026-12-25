@@ -394,6 +394,12 @@ class TestScreens(unittest.TestCase):
 
 @unittest.skipUnless(weather_display, "pygame not installed")
 class TestSkies(unittest.TestCase):
+    def test_every_sky_draws(self):
+        for kind in weather_sky.SKIES:
+            with self.subTest(kind):
+                self.assertEqual(weather_sky.sky(kind).get_size(), (480, 800))
+                self.assertEqual(weather_sky.plain(kind).get_size(), (480, 800))
+
     def test_every_weather_code_has_a_sky_and_an_icon(self):
         for code in list(wd.CODES) + [None]:
             for is_day in (0, 1):

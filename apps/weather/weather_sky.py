@@ -13,7 +13,7 @@ import random
 
 from PIL import Image, ImageDraw, ImageFilter
 from pglook import WHITE, mix, to_surface
-from weather_icons import BOLT, SAME, SUN, small  # noqa: F401  (small: for the app's rows)
+from weather_icons import BOLT, MOON, SAME, SUN, small  # noqa: F401  (small: for the app's rows)
 
 W, H = 480, 800
 S = 2                       # the pictures are drawn at twice the size, then shrunk to smooth them
