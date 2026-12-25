@@ -1,43 +1,44 @@
 #!/usr/bin/env python3
-"""Render the launcher's menu pages and countdown banners from apps.json (run on a Mac; needs Pillow).
+"""Render the launcher's menu pages and countdown banners from apps.json (needs Pillow).
 
-Outputs menu-<page>.{png,rgb.gz} (480x800, a cols x rows grid of app tiles per page) and
-banner-<app id>.{png,rgb.gz} (480 x banner_height). Tile icons are drawn below, one per app id.
-The countdown bar itself is drawn live by launcher.py.
-Fonts: FONT_DIR as for apps/booth-display/art/make_panels.py.
+Outputs menu-<page>.{png,rgb.gz} (480x800: a wide tile, then a cols x rows grid), a darker
+menu-<page>-dim for behind the countdown, and banner-<app id>.{png,rgb.gz} (480 x
+banner_height). Each app has an icon and a pair of colours below, by app id. The countdown bar
+itself is drawn live by launcher.py, which works out the same tile positions: tile_rects().
 """
 import gzip
 import glob
-import json
 import math
 import os
-from PIL import Image, ImageDraw, ImageFont
+import sys
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FONT_DIR = os.environ.get("FONT_DIR", os.path.expanduser("~/claudecode/Neuralift/G2E Video/source/fonts"))
+sys.path.insert(0, os.path.join(HERE, ".."))
+import launcher  # noqa: E402
+
+FIGTREE = os.path.join(HERE, "..", "..", "common", "fonts", "Figtree.ttf")
 W, H = 480, 800
-BG = (7, 4, 15); CARD = (24, 14, 46); EDGE = (70, 40, 130); TXT = (240, 236, 250)
-DIM = (150, 130, 190); LILAC = (196, 155, 255); VIOLET = (126, 12, 247); STRIP = (20, 12, 38)
+S = 4                       # everything is drawn at this many times its size, then shrunk
+BG = ((20, 16, 34), (8, 6, 16))
+WHITE = (255, 255, 255); TXT = (240, 236, 250); CARD = (24, 14, 46); EDGE = (90, 150, 180); LILAC = (196, 155, 255); VIOLET = (126, 12, 247)
+RADIUS = launcher.TILE_RADIUS
+
+# Each app's tile: top left and bottom right colours
+COLOURS = {"moode-remote": ((226, 72, 120), (92, 30, 120)), "weather": ((66, 152, 226), (24, 84, 166)),
+           "departures": ((58, 92, 160), (26, 46, 98)), "world-clock": ((66, 72, 150), (30, 32, 84)),
+           "energy": ((34, 120, 92), (12, 66, 56)), "planes": ((22, 96, 120), (10, 48, 72)),
+           "fpl": ((92, 14, 98), (48, 0, 54)), "pihole": ((128, 44, 74), (70, 20, 46)),
+           "wotd": ((140, 96, 64), (82, 50, 34)), "apod": ((52, 44, 104), (16, 14, 44)),
+           "trivia": ((190, 84, 48), (122, 44, 30)), "swifty": ((196, 112, 170), (120, 58, 130)),
+           "booth-display": ((112, 74, 190), (66, 38, 128))}
+PLAIN = ((70, 66, 110), (36, 32, 66))       # an app with no colours yet
 
 
 def font(size, weight=800):
-    try:
-        f = ImageFont.truetype(os.path.join(FONT_DIR, "Satoshi-Variable.ttf"), size)
-        f.set_variation_by_axes([weight])
-        return f
-    except OSError:
-        return ImageFont.load_default(size)
-
-
-def mono(size):
-    try:
-        return ImageFont.truetype(os.path.join(FONT_DIR, "JetBrainsMono-Medium.ttf"), size)
-    except OSError:
-        return ImageFont.load_default(size)
-
-
-def centred(d, y, text, f, fill, w=W):
-    d.text(((w - d.textlength(text, font=f)) / 2, y), text, font=f, fill=fill)
+    f = ImageFont.truetype(FIGTREE, round(size))
+    f.set_variation_by_axes([weight])
+    return f
 
 
 def save(im, name):
@@ -228,78 +229,96 @@ def icon(app, size):
     return im.resize((size, size), Image.LANCZOS)
 
 
-def wrap(d, text, f, width):
-    """Split text into lines no wider than width."""
-    lines, line = [], ""
-    for word in text.split():
-        trial = f"{line} {word}".strip()
-        if line and d.textlength(trial, font=f) > width:
-            lines.append(line)
-            line = word
+def wash(w, h, a, b):
+    """w x h (times S) of colour running from a, top left, to b, bottom right."""
+    n = 64
+    g = Image.new("RGB", (n, n))
+    g.putdata([tuple(round(p + (q - p) * (.35 * x + .65 * y) / (n - 1)) for p, q in zip(a, b)) for y in range(n) for x in range(n)])
+    return g.resize((w * S, h * S), Image.BICUBIC)
+
+
+def record(t, cx, cy, r):
+    """A record, for the wide Moode tile."""
+    d = ImageDraw.Draw(t)
+
+    def disc(k, c, on=d):
+        on.ellipse(((cx - k) * S, (cy - k) * S, (cx + k) * S, (cy + k) * S), fill=c)
+    disc(r, (24, 16, 34))
+    for i in range(6):
+        disc(r - 9 - i * 9, (44, 32, 58) if i % 2 else (24, 16, 34))
+    shine = Image.new("L", t.size, 0)
+    ds = ImageDraw.Draw(shine)
+    for a in (-62, 118):
+        ds.pieslice(((cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S), a, a + 30, fill=46)
+    t.paste(WHITE, (0, 0), shine.filter(ImageFilter.GaussianBlur(4 * S)))
+    disc(38, (255, 196, 92))
+    disc(6, (24, 16, 34))
+
+
+def tile(app, w, h, wide):
+    t = wash(w, h, *COLOURS.get(app["id"], PLAIN))
+    d = ImageDraw.Draw(t)
+    if wide:
+        if app["id"] == "moode-remote":
+            record(t, w - 92, h / 2 + 6, 104)
+            ic = icon(app, 54 * S)
+            t.paste(ic, (16 * S, 16 * S), ic)
         else:
-            line = trial
-    return lines + ([line] if line else [])
-
-
-def tiles(cfg):
-    """(page, x, y, w, h) per app - the same sums as launcher.tile_rects()."""
-    L = cfg["layout"]
-    per = L["cols"] * L["rows"]
-    w = (W - 2 * L["margin"] - (L["cols"] - 1) * L["gap"]) // L["cols"]
-    out = []
-    for i in range(len(cfg["apps"])):
-        page, slot = divmod(i, per)
-        row, col = divmod(slot, L["cols"])
-        out.append((page, L["margin"] + col * (w + L["gap"]), L["tile_top"] + row * (L["tile_height"] + L["gap"]),
-                    w, L["tile_height"]))
-    return out
+            ic = icon(app, 120 * S)
+            t.paste(ic, ((w - 144) * S, (h - 120) * S // 2), ic)
+        d.text((22 * S, (h - 48) * S), app["name"], font=font(32 * S, 750), fill=WHITE, anchor="ls")
+        d.text((22 * S, (h - 20) * S), app["blurb"], font=font(19 * S, 550), fill=(255, 238, 246), anchor="ls")
+        return t
+    ic = icon(app, 74 * S)
+    t.paste(ic, ((w - 74) * S // 2, 12 * S), ic)
+    size = 17
+    while d.textlength(app["name"], font=font(size * S, 650)) > (w - 12) * S:
+        size -= .5
+    d.text((w * S / 2, (h - 20) * S), app["name"], font=font(size * S, 650), fill=WHITE, anchor="ms")
+    return t
 
 
 def menu(cfg, page, pages):
-    L = cfg["layout"]
-    im = Image.new("RGB", (W, H), BG)
+    im = wash(W, H, *BG)
     d = ImageDraw.Draw(im)
-    centred(d, 52, "PI3 TOUCH", mono(18), DIM)
-    centred(d, 82, "Choose an app", font(40), TXT)
-    for app, (p, x, y, w, h) in zip(cfg["apps"], tiles(cfg)):
+    for i, (app, (p, x, y, w, h)) in enumerate(zip(cfg["apps"], launcher.tile_rects(cfg))):
         if p != page:
             continue
-        d.rounded_rectangle([x, y, x + w, y + h], radius=22, fill=CARD, outline=EDGE, width=2)
-        ic = icon(app, 84)
-        im.paste(ic, (x + (w - 84) // 2, y + 26), ic)
-        nf = font(25)
-        d.text((x + (w - d.textlength(app["name"], font=nf)) / 2, y + 122), app["name"], font=nf, fill=TXT)
-        bf = mono(13)
-        for j, line in enumerate(wrap(d, app["blurb"], bf, w - 24)[:2]):
-            d.text((x + (w - d.textlength(line, font=bf)) / 2, y + 166 + j * 19), line, font=bf, fill=LILAC)
-    if pages > 1:                           # page dots - same sums as launcher.dot_centres()
-        step = L["dot_spacing"]
-        x0 = W // 2 - step * (pages - 1) // 2
-        for i in range(pages):
-            r = 6 if i == page else 5
-            cx, cy = x0 + i * step, L["dots_y"]
-            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=LILAC if i == page else EDGE)
-    return im
+        mask = Image.new("L", (w * S, h * S), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * S - 1, h * S - 1), RADIUS * S, fill=255)
+        im.paste(tile(app, w, h, i % launcher.per_page(cfg) == 0), (x * S, y * S), mask)
+    for i, (cx, cy) in enumerate(launcher.dot_centres(cfg)):
+        d.ellipse(((cx - 4) * S, (cy - 4) * S, (cx + 4) * S, (cy + 4) * S), fill=WHITE if i == page else (90, 84, 120))
+    return im.resize((W, H), Image.LANCZOS)
+
+
+def dimmed(im):
+    return Image.blend(im, Image.new("RGB", im.size, BG[1]), .45)
 
 
 def banner(cfg, app):
-    L = cfg["layout"]
-    im = Image.new("RGB", (W, L["banner_height"]), STRIP)
+    h = cfg["layout"]["banner_height"]
+    im = wash(W, h, *COLOURS.get(app["id"], PLAIN))
     d = ImageDraw.Draw(im)
-    centred(d, 22, f"Starting {app['name']}", font(30), TXT)
-    centred(d, 66, "TAP A TILE TO SWITCH · ANYWHERE ELSE TO STAY", mono(13), DIM)
-    return im
+    ic = icon(app, 78 * S)
+    im.paste(ic, (20 * S, 22 * S), ic)
+    size = 29
+    while d.textlength(f"Starting {app['name']}", font=font(size * S, 750)) > (W - 112 - 20) * S:
+        size -= 1
+    d.text((112 * S, 58 * S), f"Starting {app['name']}", font=font(size * S, 750), fill=WHITE, anchor="ls")
+    d.text((112 * S, 88 * S), "Tap anywhere to stay on the menu", font=font(18 * S, 550), fill=WHITE, anchor="ls")
+    return im.resize((W, h), Image.LANCZOS)
 
 
 if __name__ == "__main__":
-    with open(os.path.join(HERE, "..", "apps.json")) as f:
-        cfg = json.load(f)
-    per = cfg["layout"]["cols"] * cfg["layout"]["rows"]
-    pages = max(1, -(-len(cfg["apps"]) // per))
+    cfg = launcher.load_config()
+    pages = launcher.page_count(cfg)
     for old in glob.glob(os.path.join(HERE, "menu*.png")) + glob.glob(os.path.join(HERE, "menu*.rgb.gz")):
         os.remove(old)
     for page in range(pages):
-        save(menu(cfg, page, pages), f"menu-{page + 1}")
+        im = menu(cfg, page, pages)
+        save(im, f"menu-{page + 1}")
+        save(dimmed(im), f"menu-{page + 1}-dim")
     for app in cfg["apps"]:
         save(banner(cfg, app), f"banner-{app['id']}")
     print("launcher art written to", HERE)

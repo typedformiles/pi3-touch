@@ -30,6 +30,7 @@ def load(name, path):
 
 showtouch = load("showtouch", "apps/booth-display/showtouch.py")
 launcher = load("launcher", "launcher/launcher.py")
+NO_TILE = (0.5, 0.01)           # a touch on the menu's top margin
 
 
 class FakeFramebuffer:
@@ -271,7 +272,7 @@ class TestLauncher(unittest.TestCase):
             p.start()
 
     def tearDown(self):
-        for p in self.patches:
+        for p in reversed(self.patches):        # newest first: some tests patch a thing twice
             p.stop()
         self.fake.close()
 
@@ -310,7 +311,7 @@ class TestLauncher(unittest.TestCase):
     def more_apps(self, n):
         """One page of real apps, then n extra ones so the menu needs more pages (which have no art)."""
         for name in ("draw_menu", "draw_banner"):
-            p = mock.patch.object(launcher.Launcher, name, lambda self, *a: None)
+            p = mock.patch.object(launcher.Launcher, name, lambda self, *a, **k: None)
             p.start()
             self.patches.append(p)
         del self.cfg["apps"][launcher.per_page(self.cfg):]
@@ -321,15 +322,18 @@ class TestLauncher(unittest.TestCase):
         for i, app in enumerate(self.cfg["apps"]):
             page = launcher.tile_rects(self.cfg)[i][0]
             self.assertEqual(launcher.app_at(self.cfg, page, *self.card_centre(i))["id"], app["id"])
-        self.assertIsNone(launcher.app_at(self.cfg, 0, 0.5, 0.05), "title area isn't a tile")
-        self.assertIsNone(launcher.app_at(self.cfg, 0, 0.5, launcher.tile_rects(self.cfg)[0][2] / pitouch.PH + 0.14),
-                          "gap between tiles")
+        self.assertIsNone(launcher.app_at(self.cfg, 0, *NO_TILE), "the margin isn't a tile")
+        _, _, y, _, h = launcher.tile_rects(self.cfg)[0]
+        self.assertIsNone(launcher.app_at(self.cfg, 0, 0.5, (y + h + 6) / pitouch.PH), "gap between tiles")
 
-    def test_tiles_fit_above_the_banner(self):
+    def test_all_the_apps_fit_on_one_page(self):
+        self.assertEqual(launcher.page_count(self.cfg), 1)
+
+    def test_tiles_fit_above_the_dots(self):
         self.more_apps(8)
         L = self.cfg["layout"]
         for _, x, y, w, h in launcher.tile_rects(self.cfg):
-            self.assertTrue(x >= 0 and x + w <= pitouch.PW and y + h < L["dots_y"] < L["banner_top"])
+            self.assertTrue(x >= 0 and x + w <= pitouch.PW and y + h < L["dots_y"] - 4 and L["dots_y"] + 4 < pitouch.PH)
 
     def test_pages_and_dots(self):
         self.more_apps(0)
@@ -337,10 +341,10 @@ class TestLauncher(unittest.TestCase):
         self.assertEqual(launcher.dot_centres(self.cfg), [], "no dots for one page")
         self.more_apps(4)
         self.assertEqual(launcher.page_count(self.cfg), 2)
-        self.assertEqual([p for p, *_ in launcher.tile_rects(self.cfg)], [0, 0, 0, 0, 1, 1, 1, 1])
+        self.assertEqual([p for p, *_ in launcher.tile_rects(self.cfg)], [0] * 13 + [1] * 4)
         (x0, y), (x1, _) = launcher.dot_centres(self.cfg)
         self.assertEqual(launcher.dot_at(self.cfg, x1 / pitouch.PW, y / pitouch.PH), 1)
-        self.assertEqual(launcher.dot_at(self.cfg, x0 / pitouch.PW, (y + 20) / pitouch.PH), 0)
+        self.assertEqual(launcher.dot_at(self.cfg, x0 / pitouch.PW, (y - 20) / pitouch.PH), 0)
         self.assertIsNone(launcher.dot_at(self.cfg, 0.5, 0.2))
 
     def test_swipe_detection(self):
@@ -351,7 +355,7 @@ class TestLauncher(unittest.TestCase):
 
     def test_swipe_turns_page_and_taps_hit_that_page(self):
         self.more_apps(4)
-        nx, ny = self.card_centre(4)                    # first tile on page 2
+        nx, ny = self.card_centre(13)                   # first tile on page 2
         self.assertTrue(self.run_launcher([(0.05, 0.1, 0.5, 0.9, 0.5), (0.2, nx, ny)]))
         self.assertEqual(self.started[-1][-1], "extra-0.target")
 
@@ -364,11 +368,11 @@ class TestLauncher(unittest.TestCase):
         self.more_apps(4)
         with open(self.dir + "/last-app", "w") as f:
             f.write("extra-2")
-        self.assertFalse(self.run_launcher([(0.05, 0.5, 0.05)], max_s=1.0), "tap cancels the countdown")
+        self.assertFalse(self.run_launcher([(0.05, *NO_TILE)], max_s=1.0), "tap cancels the countdown")
         self.assertEqual(self.launcher.page, 1)
 
     def test_tap_starts_app_and_remembers_it(self):
-        nx, ny = self.card_centre(1)
+        nx, ny = self.card_centre(0)
         self.assertTrue(self.run_launcher([(0.1, nx, ny)]))
         self.assertEqual(self.started, [["systemctl", "start", "--no-block", "pi3-app-moode-remote.target"]])
         with open(self.dir + "/last-app") as f:
@@ -383,14 +387,21 @@ class TestLauncher(unittest.TestCase):
     def test_tap_outside_cards_cancels_countdown(self):
         with open(self.dir + "/last-app", "w") as f:
             f.write("booth-display")
-        self.assertFalse(self.run_launcher([(0.1, 0.5, 0.05)], max_s=1.5), "should stay on the menu")
+        self.assertFalse(self.run_launcher([(0.1, *NO_TILE)], max_s=1.5), "should stay on the menu")
+        self.assertEqual(self.started, [])
+
+    def test_a_tap_on_a_tile_also_only_stops_the_countdown(self):
+        with open(self.dir + "/last-app", "w") as f:
+            f.write("booth-display")
+        nx, ny = self.card_centre(2)
+        self.assertFalse(self.run_launcher([(0.1, nx, ny)], max_s=1.0))
         self.assertEqual(self.started, [])
 
     def test_countdown_only_after_power_up(self):
         self.more_apps(4)
         with open(self.dir + "/last-app", "w") as f:
             f.write("extra-2")
-        self.assertFalse(self.run_launcher([(0.05, 0.5, 0.05)], max_s=1.0), "first run: countdown, tap stays")
+        self.assertFalse(self.run_launcher([(0.05, *NO_TILE)], max_s=1.0), "first run: countdown, tap stays")
         self.assertFalse(self.run_launcher([], max_s=1.5), "back via Home: no countdown, stays on the menu")
         self.assertEqual(self.started, [])
         self.assertEqual(self.launcher.page, 1, "still opens on the last app's page")
@@ -426,18 +437,19 @@ class TestLauncher(unittest.TestCase):
         self.assertEqual(self.started, [])
 
     def test_wifi_menu_then_app_network(self):
-        nx, ny = self.card_centre(0)                     # Booth Display has its own network
+        nx, ny = self.card_centre([a["id"] for a in self.cfg["apps"]].index("booth-display"))   # has its own network
         self.run_launcher([(0.1, nx, ny)])
         self.assertEqual(self.wifi, ["ORBI61", "timiphone"])
 
     def test_wifi_app_without_network_uses_default(self):
-        nx, ny = self.card_centre(1)                     # Moode Remote
+        nx, ny = self.card_centre(0)                     # Moode
         self.run_launcher([(0.1, nx, ny)])
         self.assertEqual(self.wifi, ["ORBI61", "ORBI61"])
 
     def test_every_app_has_art_and_systemd_target(self):
         for page in range(launcher.page_count(self.cfg)):
             self.assertTrue(os.path.exists(os.path.join(ROOT, "launcher/art", f"menu-{page + 1}.rgb.gz")))
+            self.assertTrue(os.path.exists(os.path.join(ROOT, "launcher/art", f"menu-{page + 1}-dim.rgb.gz")))
         for app in self.cfg["apps"]:
             self.assertTrue(os.path.exists(os.path.join(ROOT, "launcher/art", f"banner-{app['id']}.rgb.gz")))
             self.assertTrue(os.path.exists(os.path.join(ROOT, "pi/systemd", app["target"])))

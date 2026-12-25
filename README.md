@@ -25,7 +25,8 @@ counts down and restarts whatever was running last; otherwise the menu waits for
 ```
 launcher/       the boot menu (launcher.py, apps.json, art/)
 apps/<app>/     one folder per app
-common/         pitouch.py - shared touch input + framebuffer drawing (stdlib only)
+common/         pitouch.py - shared touch input + framebuffer drawing (stdlib only); pglook.py -
+                text, icons and shapes for the pygame apps; fonts/
 pi/             install.sh, systemd units, udev rule - runs on the Pi
 mac/            tools you run on the Mac: deploy, find the Pi, send slides, status
 tests/          off-Pi tests (python3 -m unittest discover tests; lua tests/test_rotate.lua)
@@ -34,8 +35,9 @@ tests/          off-Pi tests (python3 -m unittest discover tests; lua tests/test
 ## How it works on the Pi
 
 - Everything installs to `/opt/pi3-touch`.
-- `pi3-launcher.service` starts at boot and draws the menu: the apps as tiles, 2 x 2 per
-  page (swipe sideways or tap the dots for more pages). Choosing an app starts its
+- `pi3-launcher.service` starts at boot and draws the menu: every app as a tile, the first
+  in `launcher/apps.json` across the top (past 13 apps it adds pages: swipe sideways or tap
+  the dots). Choosing an app starts its
   systemd target (`pi3-app-<id>.target`), which conflicts with the launcher and with every
   other app's target (the installer writes those) - so exactly one thing owns the screens
   at a time, however an app was started. That matters: only one program can drive the
@@ -45,8 +47,8 @@ tests/          off-Pi tests (python3 -m unittest discover tests; lua tests/test
   `pi3-home.path` notices and starts the launcher.
 - The last app is remembered in `/var/lib/pi3-touch/last-app`, and the menu opens on its
   page. Just after power-up the menu also counts down 10 s and starts it again (so a booth
-  display recovers from a power cut by itself); tap a tile to choose, anywhere else to stay
-  on the menu. Coming back via an app's Home button there's no countdown. The menu notes
+  display recovers from a power cut by itself); a tap anywhere stops that and stays on
+  the menu. Coming back via an app's Home button there's no countdown. The menu notes
   that it has run in `/run/pi3-touch/menu-shown`, which disappears at every boot.
 - An app that keeps crashing falls back to the menu rather than leaving a dead screen.
 
@@ -94,10 +96,10 @@ only when the network is in range and saved on the Pi - otherwise it stays put.
 
 1. `apps/<id>/` with the app.
 2. `pi/systemd/pi3-app-<id>.target` (`Wants=` its services, `Conflicts=pi3-launcher.service`)
-   and its services (`PartOf=` the target) - copy the Moode Remote ones.
-3. An entry in `launcher/apps.json`, then `python3 launcher/art/make_art.py` (Mac, Pillow) to
-   redraw the menu pages - add a tile icon for the app id in `make_art.py` (without one it
-   gets its initial).
+   and its services (`PartOf=` the target) - copy Moode's.
+3. An entry in `launcher/apps.json`, then `python3 launcher/art/make_art.py` (needs Pillow) to
+   redraw the menu - add an icon and a pair of colours for the app id in `make_art.py`
+   (without them it gets its initial on a plain tile).
 4. Give the app a way to create `/run/pi3-touch/request-home`.
 5. pygame apps: start only what you use (`pygame.display.init()` and `pygame.font.init()`,
    not `pygame.init()`, which also starts audio threads) and redraw only when something on

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Pi3 Touch launcher: the boot menu on the HyperPixel.
 
-Shows the apps (from apps.json) as tiles, a page of cols x rows at a time - swipe sideways
-or tap the dots under them to change page, opening on the page of the last app used. Just
-after power-up it also counts down and starts that app again by itself (so a booth display
-recovers from a power cut) - tap a tile to pick one now, or anywhere else to stay on the
-menu. Coming back via an app's Home button never counts down: the menu stays put.
+Shows the apps (from apps.json) as tiles: the first across the width, then cols x rows of
+them. If there are ever more than fit, the rest go on more pages - swipe sideways or tap the
+dots at the bottom - opening on the page of the last app used. Just after power-up it also
+counts down and starts that app again by itself (so a booth display recovers from a power
+cut) - a tap anywhere stops that and stays on the menu. Coming back via an app's Home button never counts down: the menu stays put.
 Starting an app means starting its systemd target; the launcher then exits
 (the targets conflict with it), and the app's Home control brings it back.
 
@@ -32,9 +32,9 @@ ART = os.path.join(HERE, "art")
 REDRAW_EVERY = 10
 SWIPE = 0.15                    # sideways travel (fraction of the width) that turns the page
 DOT_HIT = 40                    # px either side of the dots' row that counts as tapping them
-BAR = (126, 12, 247)
-BAR_TRACK = (42, 24, 80)
-HIGHLIGHT = (196, 155, 255)     # a tapped tile's outline (the art's lilac)
+BAR = (255, 255, 255)
+BAR_TRACK = (24, 20, 40)
+HIGHLIGHT = (255, 255, 255)     # a tapped tile's outline
 TILE_RADIUS = 22                # the tiles' rounded corners, as make_art.py draws them
 
 
@@ -44,7 +44,7 @@ def load_config():
 
 
 def per_page(cfg):
-    return cfg["layout"]["cols"] * cfg["layout"]["rows"]
+    return 1 + cfg["layout"]["cols"] * cfg["layout"]["rows"]
 
 
 def page_count(cfg):
@@ -52,15 +52,20 @@ def page_count(cfg):
 
 
 def tile_rects(cfg):
-    """(page, x, y, w, h) of each app's tile, in apps.json order: rows filled left to right."""
+    """(page, x, y, w, h) of each app's tile, in apps.json order: a page's first is the wide one
+    along the top, then rows filled left to right."""
     L = cfg["layout"]
-    w = (pitouch.PW - 2 * L["margin"] - (L["cols"] - 1) * L["gap"]) // L["cols"]
+    m, gap, wide = L["margin"], L["gap"], L["wide_height"]
+    w = (pitouch.PW - 2 * m - (L["cols"] - 1) * gap) // L["cols"]
+    h = (pitouch.PH - 2 * m - wide - L["rows"] * gap) // L["rows"]
     out = []
     for i in range(len(cfg["apps"])):
         page, slot = divmod(i, per_page(cfg))
-        row, col = divmod(slot, L["cols"])
-        out.append((page, L["margin"] + col * (w + L["gap"]), L["tile_top"] + row * (L["tile_height"] + L["gap"]),
-                    w, L["tile_height"]))
+        if slot == 0:
+            out.append((page, m, m, pitouch.PW - 2 * m, wide))
+            continue
+        row, col = divmod(slot - 1, L["cols"])
+        out.append((page, m + col * (w + gap), m + wide + gap + row * (h + gap), w, h))
     return out
 
 
@@ -76,7 +81,7 @@ def dot_centres(cfg):
 
 def bar_rect(cfg):
     L = cfg["layout"]
-    return 40, L["banner_top"] + 112, pitouch.PW - 80, 12
+    return 26, L["banner_top"] + 126, pitouch.PW - 52, 10
 
 
 def app_at(cfg, page, nx, ny):
@@ -174,8 +179,8 @@ class Launcher:
         self.L = cfg["layout"]
         self.page = 0
 
-    def draw_menu(self):
-        self.screen.blit(os.path.join(ART, f"menu-{self.page + 1}.rgb.gz"))
+    def draw_menu(self, dim=False):
+        self.screen.blit(os.path.join(ART, f"menu-{self.page + 1}{'-dim' if dim else ''}.rgb.gz"))
 
     def draw_banner(self, app, remaining):
         self.screen.blit(os.path.join(ART, f"banner-{app['id']}.rgb.gz"),
@@ -218,21 +223,22 @@ class Launcher:
         deadline = time.time() + self.cfg["countdown"] if countdown_app else None
         if last:
             self.page = page_of(self.cfg, last)
-        self.draw_menu()
+        self.draw_menu(dim=bool(countdown_app))
         if countdown_app:
             self.draw_banner(countdown_app, self.cfg["countdown"])
         last_draw = last_bar = time.time()
 
         while True:
             for nx, ny, _, sx, sy in touch.touches(0.2):
+                if deadline:                         # the first touch only stops the countdown
+                    pitouch.log("countdown cancelled")
+                    deadline = None
+                    self.draw_menu()
+                    continue
                 step = swipe(nx, ny, sx, sy)
                 app = None if step else app_at(self.cfg, self.page, sx, sy)
                 if app:
                     self.launch(app, tapped=True)
-                if deadline:
-                    pitouch.log("countdown cancelled")
-                    deadline = None
-                    self.draw_menu()
                 if step:
                     self.turn_to(self.page + step)
                 elif dot_at(self.cfg, sx, sy) is not None:
@@ -245,7 +251,7 @@ class Launcher:
                     self.draw_bar(deadline - now)
                     last_bar = now
             if now - last_draw > REDRAW_EVERY:
-                self.draw_menu()
+                self.draw_menu(dim=bool(deadline))
                 if deadline:
                     self.draw_banner(countdown_app, deadline - now)
                 last_draw = now

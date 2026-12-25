@@ -5,29 +5,21 @@
     "rotate": 180
   },
   "layout": {
-    "cols": 2,
-    "rows": 2,
-    "margin": 24,
-    "gap": 18,
-    "tile_top": 150,
-    "tile_height": 222,
-    "dots_y": 626,
-    "dot_spacing": 36,
-    "banner_top": 640,
-    "banner_height": 160
+    "cols": 3,
+    "rows": 4,
+    "margin": 18,
+    "gap": 12,
+    "wide_height": 164,
+    "dots_y": 791,
+    "dot_spacing": 28,
+    "banner_top": 630,
+    "banner_height": 170
   },
   "apps": [
     {
-      "id": "booth-display",
-      "name": "Booth Display",
-      "blurb": "Slides on the HDMI screen",
-      "target": "pi3-app-booth-display.target",
-      "wifi": "timiphone"
-    },
-    {
       "id": "moode-remote",
-      "name": "Moode Remote",
-      "blurb": "Now playing on Moode",
+      "name": "Moode",
+      "blurb": "Now playing",
       "target": "pi3-app-moode-remote.target"
     },
     {
@@ -35,6 +27,12 @@
       "name": "Weather",
       "blurb": "Wind, forecast and tides",
       "target": "pi3-app-weather.target"
+    },
+    {
+      "id": "departures",
+      "name": "Departures",
+      "blurb": "Trains from Taplow and home",
+      "target": "pi3-app-departures.target"
     },
     {
       "id": "world-clock",
@@ -49,10 +47,10 @@
       "target": "pi3-app-energy.target"
     },
     {
-      "id": "pihole",
-      "name": "Pi-hole",
-      "blurb": "Ads blocked, pause blocking",
-      "target": "pi3-app-pihole.target"
+      "id": "planes",
+      "name": "Planes Overhead",
+      "blurb": "What's flying over, and where to",
+      "target": "pi3-app-planes.target"
     },
     {
       "id": "fpl",
@@ -61,22 +59,10 @@
       "target": "pi3-app-fpl.target"
     },
     {
-      "id": "departures",
-      "name": "Departures",
-      "blurb": "Trains from Taplow and home",
-      "target": "pi3-app-departures.target"
-    },
-    {
-      "id": "planes",
-      "name": "Planes Overhead",
-      "blurb": "What's flying over, and where to",
-      "target": "pi3-app-planes.target"
-    },
-    {
-      "id": "trivia",
-      "name": "Trivia",
-      "blurb": "Quiz rounds, 24 topics",
-      "target": "pi3-app-trivia.target"
+      "id": "pihole",
+      "name": "Pi-hole",
+      "blurb": "Ads blocked, pause blocking",
+      "target": "pi3-app-pihole.target"
     },
     {
       "id": "wotd",
@@ -91,10 +77,23 @@
       "target": "pi3-app-apod.target"
     },
     {
+      "id": "trivia",
+      "name": "Trivia",
+      "blurb": "Quiz rounds, 24 topics",
+      "target": "pi3-app-trivia.target"
+    },
+    {
       "id": "swifty",
       "name": "Swifty",
       "blurb": "Swiftle, quiz and showdown",
       "target": "pi3-app-swifty.target"
+    },
+    {
+      "id": "booth-display",
+      "name": "Booth Display",
+      "blurb": "Slides on the HDMI screen",
+      "target": "pi3-app-booth-display.target",
+      "wifi": "timiphone"
     }
   ]
 }
