@@ -111,8 +111,8 @@ class TestData(Base):
         tiers = [sd.level(i, 10) for i in range(10)]
         self.assertEqual([t[1] for t in tiers], [False] * 7 + [True] * 3)
         for grids, _ in tiers:
-            self.assertEqual((len(grids), grids[0], list(grids)), (sd.STEPS, 4, sorted(grids)))
-            self.assertLessEqual(grids[-1], 18, "never sharp enough to read")
+            self.assertEqual((len(grids), grids[0], list(grids)), (sd.STEPS, 6, sorted(grids)))
+            self.assertLessEqual(grids[-1], 32, "never sharp enough to read")
 
     def test_covers_missing_and_kept(self):
         self.player.none = {"3.mp3"}
@@ -183,7 +183,7 @@ class TestGame(Base):
         self.c[0] += 2.5 * 3
         self.assertTrue(self.app.frame())
         self.press(f"guess:{self.right()}")
-        self.assertEqual(self.app.results, [{"points": 7, "blocks": 7, "right": True}])
+        self.assertEqual(self.app.results, [{"points": 7, "blocks": sd.EASY[3], "right": True}])
 
     def test_wrong_costs_and_two_end_it(self):
         self.begin()

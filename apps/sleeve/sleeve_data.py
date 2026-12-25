@@ -38,9 +38,10 @@ MISS = 3                        # points off for a wrong guess
 GUESSES = 2                     # wrong guesses that end a question
 
 # How many blocks across the cover is at each step; a step is worth one point less than the
-# one before. No step is sharp enough to read a title. Harder as the round goes on.
-EASY = (4, 5, 6, 7, 8, 9, 11, 13, 15, 18)
-HARD = (4, 4, 5, 5, 6, 7, 8, 10, 12, 14)
+# one before. At 4 every cover looked the same; at 28 a title still can't
+# be read. Harder as the round goes on.
+EASY = (6, 7, 8, 10, 12, 14, 17, 20, 24, 28)
+HARD = (6, 7, 7, 8, 9, 10, 12, 14, 17, 20)
 STEPS = len(EASY)
 
 

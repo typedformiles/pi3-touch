@@ -1,14 +1,14 @@
 # Sleeve
 
 Guess the album from its cover, on the HyperPixel (480x800 portrait). Ten covers from the Moode
-library, each starting as a few big blocks and slowly sharpening.
+library, each starting as big blocks and slowly sharpening.
 
 Part of [Pi3 Touch](../../README.md). Install the whole project with `mac/deploy.sh`,
 then pick **Sleeve** from the menu.
 
 ## The game
 
-- Each cover starts 4 blocks across, worth 10 points. Every 2.5 seconds it sharpens and is worth one less, down
+- Each cover starts 6 blocks across, worth 10 points. Every 2.5 seconds it sharpens and is worth one less, down
   to 1. It never gets sharp enough to read the title.
 - Six albums to choose from: up to two others by the same artist, the rest with covers in similar colours.
 - A wrong guess costs 3 points and is crossed out. A second ends the cover.

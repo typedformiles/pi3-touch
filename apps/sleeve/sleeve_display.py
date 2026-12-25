@@ -3,7 +3,7 @@
 Sleeve Display
 Guess the album from its cover, fullscreen on the HyperPixel 4.0 (480x800 portrait).
 
-Ten covers from the Moode library, each starting as a few big blocks and slowly sharpening. Six
+Ten covers from the Moode library, each starting as big blocks and slowly sharpening. Six
 albums to choose from, picked to look alike or to be by the same artist. The sooner you get it
 the more it's worth; a wrong guess costs points, and a second one ends it. The last few covers
 are in black and white. Albums and covers come from sleeve_data.Store.
@@ -134,7 +134,7 @@ class SleeveDisplay(pgapp.App):
         self.draw_top(now)
         self.line("Sleeve", self.font(64, 700), WHITE, PAD - 3, 150)
         self.line("Guess the album from its cover.", self.font(22, 600), SOFT, PAD, 190)
-        rows = ("Covers start as a few big blocks", "The sooner you know, the more points",
+        rows = ("Covers start blocky and sharpen", "The sooner you know, the more points",
                 f"A wrong guess costs {sd.MISS}, and two end it", "The last few are in black and white")
         for k, s in enumerate(rows):
             self.card(CARD_X, 226 + k * 66, CARD_W, 58, 18, 26)
