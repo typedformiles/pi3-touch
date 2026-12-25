@@ -5,25 +5,24 @@ dictionary entry: the word, how to say it, what it means with an example, where 
 from, and the words before it.
 
 Part of [Pi3 Touch](../../README.md). Install the whole project with `mac/deploy.sh`,
-then pick **Word of the Day** from the menu (page 3).
+then pick **Word of the Day** from the menu.
 
 ## Screens
 
-Pages run along the bottom. On Word and Story, swipe left (or tap ‹) for the day before
-and right (or ›) for the day after.
+It opens on the word. Tap the card at the foot for its story, or **Past words** at the top right;
+the arrow at the top goes back. On Word and Story, swipe left for the day before and right for
+the day after.
 
 | Page | Shows |
 |---|---|
-| **Word** | The day ("Today", "Yesterday", "3 days ago"), the word as big as fits, its pronunciation and part of speech, then each meaning followed by its example sentence (in italics, with a bar). At the foot, similar words, if the dictionary has any |
+| **Word** | The day ("Today", "Yesterday", "3 days ago"), the word as big as fits, its pronunciation and part of speech, then each meaning followed by its example sentence (in italics, with a bar). Then similar words, if the dictionary has any, and the start of the story |
 | **Story** | "Did you know?": where the word comes from, or how it's used. Then "In the news", a recent quote using it, with its source |
-| **Past** | Every word kept, newest first, with a short meaning. Tap one to read it; ‹ Newer and Older › page through |
+| **Past** | Every word kept, newest first, with a short meaning. Tap one to read it; swipe, or Newer and Older, page through |
 
 Left alone until the screen dims, it goes back to today's word on the Word page. The text
 is set in FreeSerif, with italics where Merriam-Webster has them, and falls back to
 DejaVu Serif without italics if FreeSerif isn't installed. Text shrinks to fit the screen
-for long entries. The dot at the top right is green when the words are up to date, amber
-when the last fetch failed (the kept words still show), and red before the first. The
-Home and moon (sleep) buttons work as they do in the other apps.
+for long entries. The kept words still show when a fetch fails.
 
 ## Data
 

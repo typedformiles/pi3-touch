@@ -191,20 +191,30 @@ class TestScreens(unittest.TestCase):
         self.app.draw(self.now)
         self.assertIn("up", self.app.buttons)
 
-    def test_days_by_swipe_arrows_and_the_list(self):
+    def test_days_by_swipe_and_the_list(self):
         self.store.refresh()
         self.app.draw(self.now)
         self.assertEqual(self.app.current()["word"], "zenith")
         self.app.touch_down((400, 400))
         self.app.touch_up((100, 410))                     # swipe left: the day before
         self.assertEqual(self.app.current()["word"], "abscond")
-        self.app.draw(self.now)
-        self.app.tap(self.app.buttons["newer"].center)
+        self.app.touch_down((100, 400))
+        self.app.touch_up((400, 390))                     # and right: back again
         self.assertEqual(self.app.current()["word"], "zenith")
         self.app.page = "Past"
         self.app.draw(self.now)
         self.app.tap(self.app.buttons["word:2026-10-17"].center)
         self.assertEqual((self.app.page, self.app.current()["word"]), ("Word", "abscond"))
+
+    def test_story_and_past_open_and_go_back(self):
+        self.store.refresh()
+        for page in ("Story", "Past"):
+            self.app.draw(self.now)
+            self.app.tap(self.app.buttons[f"page:{page}"].center)
+            self.assertEqual(self.app.page, page)
+            self.app.draw(self.now)
+            self.app.tap(self.app.buttons["back"].center)
+            self.assertEqual(self.app.page, "Word")
 
     def test_back_to_today_once_left_alone(self):
         self.store.refresh()
