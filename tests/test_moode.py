@@ -114,6 +114,7 @@ try:
     from PIL import Image
     import moode_display as md
     import moode_look as look
+    import pglook
 except ImportError:
     md = None
 
@@ -330,11 +331,11 @@ class TestLook(unittest.TestCase):
         steps = (0, 60, 120, 180, 255)
         for c in [(r, g, b) for r in steps for g in steps for b in steps]:
             lk = look.Look(*look.palette(Image.new("RGB", (480, 480), c)))
-            self.assertGreaterEqual(look.contrast(lk.panel, lk.ink), 7, c)
+            self.assertGreaterEqual(pglook.contrast(lk.panel, lk.ink), 7, c)
             for back in (lk.panel, lk.card):
-                self.assertGreaterEqual(look.contrast(back, lk.dim), 3.5, c)
-            self.assertGreaterEqual(look.contrast(lk.card_hi, lk.ink), 4.5, c)
-            self.assertGreaterEqual(look.contrast(lk.panel, lk.accent), 3, c)
+                self.assertGreaterEqual(pglook.contrast(back, lk.dim), 3.5, c)
+            self.assertGreaterEqual(pglook.contrast(lk.card_hi, lk.ink), 4.5, c)
+            self.assertGreaterEqual(pglook.contrast(lk.panel, lk.accent), 3, c)
 
     def test_odd_shaped_covers_keep_their_shape(self):
         cover = look.load_cover(cover_bytes((300, 900), (250, 250, 250)))
@@ -343,16 +344,16 @@ class TestLook(unittest.TestCase):
         self.assertLess(cover.getpixel((20, 240))[0], 160, "a darker copy either side")
 
     def test_wrapping(self):
-        font = look.Font(40, 750)
-        lines = look.wrap("Have Yourself a Merry Little Christmas and Then Quite a Lot More Besides", font, 428, 2)
+        font = pglook.Font(40, 750)
+        lines = pglook.wrap("Have Yourself a Merry Little Christmas and Then Quite a Lot More Besides", font, 428, 2)
         self.assertEqual(len(lines), 2)
         self.assertTrue(lines[1].endswith("…"))
-        for text in lines + look.wrap("Llanfairpwllgwyngyllgogerychwyrndrobwll", font, 428, 2):
+        for text in lines + pglook.wrap("Llanfairpwllgwyngyllgogerychwyrndrobwll", font, 428, 2):
             self.assertLessEqual(font.size(text)[0], 428)
 
     def test_letters_figtree_lacks_come_from_dejavu(self):
-        self.assertTrue(look._in_figtree("é"))
-        self.assertFalse(look._in_figtree("Ж"))
+        self.assertTrue(pglook._in_figtree("é"))
+        self.assertFalse(pglook._in_figtree("Ж"))
 
 
 if __name__ == "__main__":

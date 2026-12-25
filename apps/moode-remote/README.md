@@ -34,7 +34,7 @@ something on it has changed, which is about once a second while music plays.
 ## Installation
 
 This app is part of [Pi3 Touch](../../README.md). Install the whole project with
-`mac/deploy.sh` (see the top-level README), then pick **Moode Remote** from the menu on the
+`mac/deploy.sh` (see the top-level README), then pick **Moode** from the menu on the
 HyperPixel. The menu remembers it and starts it automatically on the next boot.
 
 ---
@@ -125,8 +125,8 @@ Art comes from the web app's `/api/art`. Look for `[art]` lines in
 Installed by `pi/install.sh` from apt (no pip): `python3-pygame`, `python3-pil`, `libgbm1`,
 `libegl1`. The API client uses only the Python standard library.
 
-The text is set in [Figtree](https://github.com/erikdkennedy/figtree), included in `fonts/`
-under the SIL Open Font License (`fonts/OFL.txt`).
+The text is set in [Figtree](https://github.com/erikdkennedy/figtree), included in `common/fonts/`
+under the SIL Open Font License (`OFL.txt` beside it).
 
 ---
 

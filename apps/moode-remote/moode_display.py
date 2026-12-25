@@ -29,7 +29,8 @@ if "DISPLAY" not in os.environ and "WAYLAND_DISPLAY" not in os.environ:
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 import pygame  # noqa: E402
 import pgscreen  # noqa: E402
-from moode_look import COVER, Font, Look, disc, icon, load_cover, palette, to_surface, top_fade, truncate, wrap  # noqa: E402
+from moode_look import COVER, Look, load_cover, palette, top_fade  # noqa: E402
+from pglook import Font, disc, icon, to_surface, truncate, wrap  # noqa: E402
 
 # ── Config ────────────────────────────────────────────────────────────────────
 SCREEN_W, SCREEN_H = 480, 800
