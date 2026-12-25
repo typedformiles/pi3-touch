@@ -1,0 +1,11 @@
+{
+  "name": "Thames at Maidenhead",
+  "level": "2604TH-level-stage-i-15_min-mASD",
+  "flow": "2604TH-flow--i-15_min-m3_s",
+  "lat": 51.524,
+  "lon": -0.702,
+  "warnings_km": 10,
+  "normal": [2.27, 3.55],
+  "record": [3.866, "Jan 2003"],
+  "board": [2.0, 4.0]
+}

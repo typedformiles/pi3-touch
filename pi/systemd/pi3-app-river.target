@@ -1,0 +1,5 @@
+[Unit]
+Description=Pi3 Touch app: River
+Wants=pi3-river.service
+Conflicts=pi3-launcher.service
+After=pi3-launcher.service
