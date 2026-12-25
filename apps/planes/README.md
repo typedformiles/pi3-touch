@@ -4,7 +4,7 @@ The aircraft around home on the HyperPixel (480x800 portrait): a radar-style map
 sky, and for the aircraft you pick, its flight, route, type, height, speed and a photo.
 
 Part of [Pi3 Touch](../../README.md). Install the whole project with `mac/deploy.sh`,
-then pick **Planes Overhead** from the menu (page 3).
+then pick **Planes Overhead** from the menu.
 
 ## Screens
 
@@ -12,7 +12,7 @@ Pages run along the bottom: tap one or swipe left or right.
 
 | Page | Shows |
 |---|---|
-| **Radar** | The sky around home (the blue dot) out to 5, 10 or 20 nm (the buttons bottom right; rings at half and full range). Each aircraft points the way it's flying, coloured by height (orange low, through yellow, green, cyan and blue, to violet above 30,000 ft), with its last 3 minutes of track. The nearest eight are labelled with callsign and height in hundreds of feet. Towns and Heathrow's runways are marked. Under the map, a card for one aircraft: callsign, airline, route, type and registration, height (with ↑ climbing or ↓ descending), ground speed, how far away and which way, and a photo when there is one. It's the nearest aircraft unless you tap another; tap empty sky to go back to the nearest. "Overhead now" is shown within 1.5 nm and below 10,000 ft. An aircraft squawking an emergency (7500, 7600 or 7700) turns red |
+| **Radar** | The sky around home (the blue dot) out to 5, 10 or 20 nm (the buttons at the top; rings at half and full range). Each aircraft points the way it's flying, coloured by height (orange low, through yellow, green, cyan and blue, to violet above 30,000 ft), with its last 3 minutes of track. The nearest eight are labelled with callsign and height, where there's room. Towns and Heathrow's runways are marked. Under the map, a card for one aircraft: callsign, airline, route, type and registration, height (and whether it's climbing or descending), ground speed, how far away and which way, and a photo when there is one. It's the nearest aircraft unless you tap another; tap empty sky to go back to the nearest. "Overhead now" is shown within 1.5 nm and below 10,000 ft. An aircraft squawking an emergency (7500, 7600 or 7700) turns red |
 | **List** | Every aircraft in range, nearest first: callsign, route (airport codes), type, height and distance. Tap one to see it on the radar |
 
 Aircraft on the ground are left out (`show_ground` to include them). Heights are above
@@ -21,9 +21,7 @@ sea level: transponders report height against standard pressure (1013 hPa), so b
 aircraft around have set. On a high-pressure day that's a few hundred feet. Above, it's
 the flight level, as everyone uses.
 
-The dot at the top right is green when the positions are fresh, amber when they're over a
-minute and a half old or the last fetch failed, red before the first. The Home and moon
-(sleep) buttons work as they do in the other apps.
+If the positions are more than three minutes old, the radar says what time they're from.
 
 ## Settings
 
